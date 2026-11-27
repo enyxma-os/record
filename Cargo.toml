@@ -1,0 +1,31 @@
+[package]
+name = "enyxma-record"
+version = "0.1.0"
+edition = "2021"
+authors = ["Enyxma OS Contributors"]
+description = "Zero-copy GPU screen recorder daemon and CLI for Enyxma OS and Wayland"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "net", "io-util", "process", "sync", "time", "signal"] }
+
+[lib]
+name = "enyxma_record"
+path = "src/lib.rs"
+
+[[bin]]
+name = "enyxma-recordd"
+path = "src/bin/enyxma_recordd.rs"
+
+[[bin]]
+name = "enyxma-record"
+path = "src/bin/enyxma_record.rs"
+
+[[bin]]
+name = "enyxma-record-hook"
+path = "src/bin/enyxma_record_hook.rs"
+
