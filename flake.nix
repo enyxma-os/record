@@ -37,7 +37,7 @@
             postInstall = ''
               for binName in enyxma-recordd enyxma-record enyxma-record-hook; do
                 wrapProgram "$out/bin/$binName" \
-                  --prefix PATH : "/run/wrappers/bin" \
+                  --prefix PATH : "/run/wrappers/bin:/run/current-system/sw/bin" \
                   --suffix PATH : "${runtimePath}"
               done
             '';

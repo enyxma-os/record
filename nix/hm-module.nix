@@ -55,7 +55,6 @@ in
         Restart = "on-failure";
         RestartSec = "2s";
         NoNewPrivileges = true;
-        PrivateTmp = true;
       };
       Install = {
         WantedBy = [ "graphical-session.target" ];

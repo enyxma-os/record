@@ -135,20 +135,37 @@ impl RecordEngine {
             .map(PathBuf::from)
             .unwrap_or_else(|| rec_dir.join(format!("enyxma_rec_{stamp}.mp4")));
 
+        let need_audio = opts.desktop_audio || opts.mic_audio;
+        let need_monitor_probe = matches!(&opts.target, CaptureTarget::Screen { output } if output.as_deref().is_none_or(|s| s.trim().is_empty()));
+
+        let (probed_monitor, audio_devices) = tokio::join!(
+            async {
+                if !need_monitor_probe {
+                    return None;
+                }
+                if let Some(focused) = focused_hyprland_monitor().await {
+                    Some(focused)
+                } else {
+                    list_monitors().await.into_iter().next().map(|m| m.id)
+                }
+            },
+            async {
+                if need_audio {
+                    list_audio_devices().await
+                } else {
+                    Vec::new()
+                }
+            }
+        );
+
         let (w_arg, region_arg, target_label) = match &opts.target {
             CaptureTarget::Screen { output } => {
-                let mon = if let Some(name) = output.as_deref().filter(|s| !s.trim().is_empty()) {
-                    name.to_string()
-                } else if let Some(focused) = focused_hyprland_monitor().await {
-                    focused
-                } else {
-                    list_monitors()
-                        .await
-                        .into_iter()
-                        .next()
-                        .map(|m| m.id)
-                        .unwrap_or_else(|| "screen".to_string())
-                };
+                let mon = output
+                    .as_deref()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(ToString::to_string)
+                    .or(probed_monitor)
+                    .unwrap_or_else(|| "screen".to_string());
                 (mon.clone(), None, mon)
             }
             CaptureTarget::Portal => ("portal".to_string(), None, "portal".to_string()),
@@ -157,12 +174,6 @@ impl RecordEngine {
                 Some(geometry.as_str()),
                 format!("region:{geometry}"),
             ),
-        };
-
-        let audio_devices = if opts.desktop_audio || opts.mic_audio {
-            list_audio_devices().await
-        } else {
-            Vec::new()
         };
         let audio_spec = build_audio_spec(
             opts.desktop_audio,
@@ -201,6 +212,8 @@ impl RecordEngine {
             };
         };
 
+        let start_label = target_label.clone();
+        let start_fps = opts.fps;
         let state = {
             let mut guard = self.inner.lock().await;
             guard.status = RecordingStatus::Recording;
@@ -225,6 +238,32 @@ impl RecordEngine {
             let _ = self.tx.send(snap.clone());
             snap
         };
+
+        let start_toast_inner = self.inner.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            let alive = {
+                let guard = start_toast_inner.lock().await;
+                guard
+                    .active
+                    .as_ref()
+                    .is_some_and(|s| s.child_pid == pid && !s.stopping)
+            };
+            if alive {
+                let en = is_english();
+                let title = if en {
+                    "● Recording Started"
+                } else {
+                    "● Kayıt Başladı"
+                };
+                let body = if en {
+                    format!("{start_label} · {start_fps} fps — SUPER+ALT+R to stop")
+                } else {
+                    format!("{start_label} · {start_fps} fps — Durdurmak için SUPER+ALT+R")
+                };
+                send_notification_timeout(title, &body, 1800).await;
+            }
+        });
 
         let engine = self.clone();
         tokio::spawn(async move {
@@ -280,12 +319,23 @@ impl RecordEngine {
                     } else {
                         let err_msg = match &wait_res {
                             Ok(out) => {
-                                let stderr =
-                                    String::from_utf8_lossy(&out.stderr).trim().to_string();
-                                if stderr.is_empty() {
+                                let raw_err = String::from_utf8_lossy(&out.stderr);
+                                let cleaned: Vec<&str> = raw_err
+                                    .lines()
+                                    .map(str::trim)
+                                    .filter(|l| {
+                                        !l.is_empty()
+                                            && !l.starts_with("gsr info:")
+                                            && !l.starts_with("kms server info:")
+                                            && !l.starts_with(
+                                                "gsr warning: failed to connect to the X server",
+                                            )
+                                    })
+                                    .collect();
+                                if cleaned.is_empty() {
                                     format!("gpu-screen-recorder exited with {}", out.status)
                                 } else {
-                                    stderr
+                                    cleaned.join(" | ")
                                 }
                             }
                             Err(e) => format!("Wait error: {e}"),
@@ -783,8 +833,13 @@ fn send_posix_signal(pid: u32, sig: i32) {
 }
 
 async fn send_notification(title: &str, body: &str) {
+    send_notification_timeout(title, body, 3000).await;
+}
+
+async fn send_notification_timeout(title: &str, body: &str, timeout_ms: u32) {
+    let t = timeout_ms.to_string();
     let _ = Command::new("notify-send")
-        .args(["-a", "Enyxma Record", "-t", "3000", title, body])
+        .args(["-a", "Enyxma Record", "-t", &t, title, body])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
