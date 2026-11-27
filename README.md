@@ -10,7 +10,9 @@ Zero-copy GPU screen recorder daemon, CLI, and PipeWire RNNoise audio module for
 ## Architecture
 
 - `enyxma-recordd`: Tokio-based user daemon managing `gpu-screen-recorder` child PIDs, state transitions (`idle`, `recording`, `paused`, `saving`), replay buffer, and recording history over an NDJSON UNIX socket at `$XDG_RUNTIME_DIR/enyxma-record/control.sock` (`0600`).
-- `enyxma-record`: CLI client with automatic daemon startup, `slurp` region selection, and live `watch` stream.
+- `enyxma-record`: CLI client with automatic daemon startup, `slurp` region selection, `panel` Studio toggle, and live `watch` stream.
+- `enyxma-record-studio`: Dual-theme Quickshell Studio panel (`Gotham 2.0` / `Dynamic Matugen`) with live timer, Pause/Resume/Discard, Replay Buffer, and History tabs.
+- `bar-plugin`: Self-contained Enyxma Shell top-bar recording capsule (`~/.config/enyxma/plugins/record`).
 - `enyxma-record-hook`: Callback binary invoked by `gpu-screen-recorder -sc` upon saving recordings or instant replays.
 - **PipeWire RNNoise Chain:** Optional `libpipewire-module-filter-chain` virtual microphone (`rnnoise_source`) with `node.passive = true` for `0%` idle CPU usage.
 

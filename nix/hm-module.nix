@@ -22,6 +22,18 @@ in
       description = "Run enyxma-recordd as a systemd user service.";
     };
 
+    studio.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Run Enyxma Record Quickshell Studio panel service in the background for instant toggle.";
+    };
+
+    barPlugin.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install Enyxma Shell top-bar recording indicator plugin under ~/.config/enyxma/plugins/record.";
+    };
+
     settings = lib.mkOption {
       type = jsonFormat.type;
       default = { };
@@ -44,6 +56,10 @@ in
       ''
     );
 
+    xdg.configFile."enyxma/plugins/record" = lib.mkIf cfg.barPlugin.enable {
+      source = "${cfg.package}/share/enyxma-record/bar-plugin";
+    };
+
     systemd.user.services.enyxma-recordd = lib.mkIf cfg.systemd.enable {
       Unit = {
         Description = "Enyxma Record GPU Screen Recorder Daemon";
@@ -53,6 +69,22 @@ in
       Service = {
         # NoNewPrivileges must stay unset so /run/wrappers/bin/gsr-kms-server can inherit cap_sys_admin+ep.
         ExecStart = "${cfg.package}/bin/enyxma-recordd";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+      Install = {
+        WantedBy = [ "graphical-session.target" ];
+      };
+    };
+
+    systemd.user.services.enyxma-record-studio = lib.mkIf cfg.studio.enable {
+      Unit = {
+        Description = "Enyxma Record Quickshell Studio Overlay";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" "enyxma-recordd.service" ];
+      };
+      Service = {
+        ExecStart = "${cfg.package}/bin/enyxma-record-studio";
         Restart = "on-failure";
         RestartSec = "2s";
       };

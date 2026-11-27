@@ -10,7 +10,9 @@
 ## Mimari
 
 - `enyxma-recordd`: `gpu-screen-recorder` alt süreçlerinin gerçek PID değerlerini tutan, durum makinesini — `idle`, `recording`, `paused`, `saving` —, anlık tekrar tamponunu ve kayıt geçmişini `$XDG_RUNTIME_DIR/enyxma-record/control.sock` (`0600`) NDJSON UNIX soketi üzerinden yöneten Rust kullanıcı servisi.
-- `enyxma-record`: Gerektiğinde servisi otomatik başlatan, `slurp` ile bölge seçebilen ve `watch` ile canlı durum akışı sunan CLI istemcisi.
+- `enyxma-record`: Gerektiğinde servisi otomatik başlatan, `slurp` ile bölge seçebilen, `panel` ile Stüdyo arayüzünü açan ve `watch` ile canlı durum akışı sunan CLI istemcisi.
+- `enyxma-record-studio`: Çift temalı Quickshell Stüdyo paneli; canlı sayaç, Duraklat/Devam/İptal, Anlık Tekrar Tamponu ve Geçmiş sekmelerini sunar.
+- `bar-plugin`: Enyxma Shell üst çubuğuna yerleşen canlı kayıt kapsülü.
 - `enyxma-record-hook`: `gpu-screen-recorder -sc` tarafından kayıt veya anlık tekrar diske yazıldığında çağrılan geri bildirim ikilisi.
 - **PipeWire RNNoise Zinciri:** Boşta `%0` işlemci tüketen `node.passive = true` ayarlı `rnnoise_source` sanal mikrofonu.
 

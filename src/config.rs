@@ -8,26 +8,34 @@ use crate::protocol::{QualityPreset, StartOptions, VideoCodec};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UserConfig {
+    pub target: String,
     pub fps: u32,
     pub codec: VideoCodec,
     pub quality: QualityPreset,
     pub desktop_audio: bool,
     pub mic_audio: bool,
     pub noise_suppression: bool,
+    pub cursor: bool,
     pub copy_path: bool,
+    pub countdown_secs: u32,
+    pub replay_seconds: u32,
     pub recordings_dir: Option<String>,
 }
 
 impl Default for UserConfig {
     fn default() -> Self {
         Self {
+            target: "screen".to_string(),
             fps: 60,
             codec: VideoCodec::H264,
             quality: QualityPreset::VeryHigh,
             desktop_audio: true,
             mic_audio: false,
             noise_suppression: true,
+            cursor: true,
             copy_path: false,
+            countdown_secs: 0,
+            replay_seconds: 60,
             recordings_dir: None,
         }
     }
@@ -42,6 +50,7 @@ impl UserConfig {
             desktop_audio: self.desktop_audio,
             mic_audio: self.mic_audio,
             noise_suppression: self.noise_suppression,
+            cursor: self.cursor,
             copy_path: self.copy_path,
             ..StartOptions::default()
         }

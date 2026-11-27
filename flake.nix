@@ -3,9 +3,13 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    quickshell = {
+      url = "git+https://git.outfoxxed.me/outfoxxed/quickshell";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, quickshell }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -15,17 +19,21 @@
       packages = forAllSystems (system:
         let
           pkgs = import nixpkgs { inherit system; };
+          qsPkg = quickshell.packages.${system}.default;
           runtimePath = pkgs.lib.makeBinPath [
             pkgs.gpu-screen-recorder
             pkgs.slurp
             pkgs.libnotify
             pkgs.wl-clipboard
+            pkgs.xdg-utils
+            pkgs.util-linux
+            qsPkg
           ];
         in
         {
           default = pkgs.rustPlatform.buildRustPackage {
             pname = "enyxma-record";
-            version = "0.1.0";
+            version = "0.2.0";
             src = ./.;
 
             cargoLock = {
@@ -35,15 +43,30 @@
             nativeBuildInputs = [ pkgs.makeWrapper ];
 
             postInstall = ''
-              for binName in enyxma-recordd enyxma-record enyxma-record-hook; do
+              mkdir -p "$out/share/enyxma-record"
+              cp -r ui/studio "$out/share/enyxma-record/studio"
+              cp -r ui/bar-plugin "$out/share/enyxma-record/bar-plugin"
+
+              cat > "$out/bin/enyxma-record-studio" << EOF
+              #!/usr/bin/env bash
+              set -euo pipefail
+              lock="\''${XDG_RUNTIME_DIR:-/tmp}/enyxma-record-studio.lock"
+              exec ${pkgs.util-linux}/bin/flock --close -n "\$lock" ${qsPkg}/bin/quickshell -p "$out/share/enyxma-record/studio/shell.qml" "\$@"
+              EOF
+              chmod +x "$out/bin/enyxma-record-studio"
+
+              for binName in enyxma-recordd enyxma-record enyxma-record-hook enyxma-record-studio; do
                 wrapProgram "$out/bin/$binName" \
-                  --prefix PATH : "/run/wrappers/bin:/run/current-system/sw/bin" \
+                  --prefix PATH : "$out/bin:/run/wrappers/bin:/run/current-system/sw/bin" \
                   --suffix PATH : "${runtimePath}"
               done
+
+              wrapProgram "$out/bin/enyxma-record" \
+                --set ENYXMA_RECORD_STUDIO_QML "$out/share/enyxma-record/studio/shell.qml"
             '';
 
             meta = {
-              description = "Zero-copy GPU screen recorder daemon and CLI for Enyxma OS and Wayland";
+              description = "Zero-copy GPU screen recorder daemon, Studio UI, and CLI for Enyxma OS and Wayland";
               license = pkgs.lib.licenses.gpl3Plus;
               platforms = pkgs.lib.platforms.linux;
               mainProgram = "enyxma-record";
@@ -54,6 +77,7 @@
       devShells = forAllSystems (system:
         let
           pkgs = import nixpkgs { inherit system; };
+          qsPkg = quickshell.packages.${system}.default;
         in
         {
           default = pkgs.mkShell {
@@ -69,6 +93,10 @@
               pkgs.slurp
               pkgs.libnotify
               pkgs.wl-clipboard
+              pkgs.xdg-utils
+              pkgs.util-linux
+              pkgs.kdePackages.qtdeclarative
+              qsPkg
             ];
           };
         });

@@ -107,6 +107,7 @@ pub struct StartOptions {
     pub noise_suppression: bool,
     pub cursor: bool,
     pub copy_path: bool,
+    pub quiet_start: bool,
     pub output_path: Option<String>,
 }
 
@@ -122,6 +123,7 @@ impl Default for StartOptions {
             noise_suppression: true,
             cursor: true,
             copy_path: false,
+            quiet_start: false,
             output_path: None,
         }
     }

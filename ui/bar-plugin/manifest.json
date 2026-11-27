@@ -1,0 +1,9 @@
+{
+  "id": "record",
+  "name": "Enyxma Record",
+  "description": "Canlı ekran kaydı sayacı ve hızlı stüdyo kontrol kapsülü",
+  "slot": "bar",
+  "entry": "Main.qml",
+  "defaultEnabled": true
+}
+

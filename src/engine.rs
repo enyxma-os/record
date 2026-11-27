@@ -239,31 +239,35 @@ impl RecordEngine {
             snap
         };
 
-        let start_toast_inner = self.inner.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(150)).await;
-            let alive = {
-                let guard = start_toast_inner.lock().await;
-                guard
-                    .active
-                    .as_ref()
-                    .is_some_and(|s| s.child_pid == pid && !s.stopping)
-            };
-            if alive {
-                let en = is_english();
-                let title = if en {
-                    "● Recording Started"
-                } else {
-                    "● Kayıt Başladı"
+        if !opts.quiet_start {
+            let start_toast_inner = self.inner.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                let alive = {
+                    let guard = start_toast_inner.lock().await;
+                    guard
+                        .active
+                        .as_ref()
+                        .is_some_and(|s| s.child_pid == pid && !s.stopping)
                 };
-                let body = if en {
-                    format!("{start_label} · {start_fps} fps — SUPER+ALT+R to stop")
-                } else {
-                    format!("{start_label} · {start_fps} fps — Durdurmak için SUPER+ALT+R")
-                };
-                send_notification_timeout(title, &body, 1800).await;
-            }
-        });
+                if alive {
+                    let en = is_english();
+                    let title = if en {
+                        "● Recording Started"
+                    } else {
+                        "● Kayıt Başladı"
+                    };
+                    let body = if en {
+                        format!("{start_label} · {start_fps} fps — SUPER+CTRL+R or top bar to stop")
+                    } else {
+                        format!(
+                            "{start_label} · {start_fps} fps — Durdurmak için SUPER+CTRL+R veya üst çubuk"
+                        )
+                    };
+                    send_notification_timeout(title, &body, 1800).await;
+                }
+            });
+        }
 
         let engine = self.clone();
         tokio::spawn(async move {

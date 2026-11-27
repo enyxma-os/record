@@ -1,0 +1,203 @@
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+
+Item {
+    id: root
+
+    readonly property string _xdgConfig: Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")
+    readonly property string _configDir: _xdgConfig + "/enyxma"
+
+    property bool isGotham: false
+    property string lang: "tr"
+    property bool reduceMotion: false
+    property color _dynPrimary: "#38bdf8"
+    property color _dynSurfaceContainer: "#151b28"
+    property color _dynSurfaceFg: "#e6e9f0"
+    property color _dynOutline: "#3a4356"
+    property color _dynDanger: "#f43f5e"
+
+    property string status: "idle"
+    property int elapsedMs: 0
+    property bool replayRunning: false
+    property int replayBufferSeconds: 60
+
+    readonly property bool active: status !== "idle" || replayRunning
+    readonly property color accentColor: isGotham ? "#f0b429" : _dynPrimary
+    readonly property color dangerColor: isGotham ? "#e11d48" : _dynDanger
+    readonly property color surfaceColor: isGotham ? "#11141c" : _dynSurfaceContainer
+    readonly property color textColor: isGotham ? "#e2e8f0" : _dynSurfaceFg
+    readonly property color outlineColor: isGotham ? "#222834" : _dynOutline
+
+    visible: active
+    implicitWidth: active ? pillRect.implicitWidth : 0
+    implicitHeight: active ? 24 : 0
+
+    onActiveChanged: {
+        if (active) {
+            hyprColorsFile.reload()
+            colorsFile.reload()
+            settingsFile.reload()
+        }
+    }
+
+    function formatDuration(ms) {
+        var total = Math.max(0, Math.floor(ms / 1000))
+        var hrs = Math.floor(total / 3600)
+        var mins = Math.floor((total % 3600) / 60)
+        var secs = total % 60
+        var mm = (mins < 10 ? "0" : "") + mins
+        var ss = (secs < 10 ? "0" : "") + secs
+        if (hrs > 0) return hrs + ":" + mm + ":" + ss
+        return mm + ":" + ss
+    }
+
+    function _handleWatchLine(line) {
+        var s = String(line || "").trim()
+        if (!s) return
+        try {
+            var d = JSON.parse(s)
+            if (!d || typeof d !== "object") return
+            if (typeof d.status === "string") root.status = d.status
+            if (typeof d.elapsed_ms === "number") root.elapsedMs = d.elapsed_ms
+            root.replayRunning = d.replay_running === true
+            if (typeof d.replay_buffer_seconds === "number") root.replayBufferSeconds = d.replay_buffer_seconds
+        } catch (e) {}
+    }
+
+    Component.onCompleted: watchProc.running = true
+
+    FileView {
+        id: hyprColorsFile
+        path: root._xdgConfig + "/hypr/colors.lua"
+        printErrors: false
+        blockLoading: false
+        onLoaded: root.isGotham = /preset\s*=\s*"gotham"/.test(String(hyprColorsFile.text() || ""))
+    }
+
+    FileView {
+        id: colorsFile
+        path: root._configDir + "/colors.json"
+        printErrors: false
+        blockLoading: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(String(colorsFile.text() || "").trim() || "{}")
+                var re = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/
+                if (typeof d.primary === "string" && re.test(d.primary)) root._dynPrimary = d.primary
+                if (typeof d.surfaceContainer === "string" && re.test(d.surfaceContainer)) root._dynSurfaceContainer = d.surfaceContainer
+                if (typeof d.surfaceFg === "string" && re.test(d.surfaceFg)) root._dynSurfaceFg = d.surfaceFg
+                if (typeof d.outline === "string" && re.test(d.outline)) root._dynOutline = d.outline
+                if (typeof d.danger === "string" && re.test(d.danger)) root._dynDanger = d.danger
+            } catch (e) {}
+        }
+    }
+
+    FileView {
+        id: settingsFile
+        path: root._configDir + "/settings.json"
+        printErrors: false
+        blockLoading: false
+        onLoaded: {
+            try {
+                var d = JSON.parse(String(settingsFile.text() || "").trim() || "{}")
+                if (d.language === "en" || d.language === "tr") root.lang = d.language
+                if (typeof d.reduceMotion === "boolean") root.reduceMotion = d.reduceMotion
+            } catch (e) {}
+        }
+    }
+
+    Process {
+        id: watchProc
+        running: false
+        command: ["enyxma-record", "watch"]
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: (data) => root._handleWatchLine(data)
+        }
+        onExited: reconnectTimer.restart()
+    }
+
+    Timer {
+        id: reconnectTimer
+        interval: 2000
+        repeat: false
+        onTriggered: watchProc.running = true
+    }
+
+    Rectangle {
+        id: pillRect
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: row.implicitWidth + 16
+        implicitHeight: 24
+        radius: root.isGotham ? 0 : 12
+        color: ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.15) : root.surfaceColor
+        border.width: 1
+        border.color: root.status === "recording"
+            ? root.dangerColor
+            : (root.status === "paused" || root.status === "saving" ? root.accentColor : root.outlineColor)
+
+        RowLayout {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
+
+            Rectangle {
+                visible: root.status === "recording"
+                width: 7
+                height: 7
+                radius: root.isGotham ? 0 : 4
+                color: root.dangerColor
+
+                SequentialAnimation on opacity {
+                    running: root.status === "recording" && !root.reduceMotion
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 0.25; duration: 650 }
+                    NumberAnimation { from: 0.25; to: 1.0; duration: 650 }
+                }
+            }
+
+            Text {
+                visible: root.status !== "recording"
+                text: root.status === "paused" ? "⏸" : (root.status === "saving" ? "…" : "↺")
+                color: root.accentColor
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 10
+                font.bold: true
+            }
+
+            Text {
+                text: root.status === "saving"
+                    ? (root.lang === "en" ? "SAVING" : "KAYIT")
+                    : (root.status === "idle" && root.replayRunning
+                        ? (root.replayBufferSeconds + "s")
+                        : root.formatDuration(root.elapsedMs))
+                color: root.textColor
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 11
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            id: ma
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: (mouse) => {
+                if (mouse.button === Qt.RightButton) {
+                    if (root.status === "recording" || root.status === "paused") {
+                        Quickshell.execDetached(["enyxma-record", "stop"])
+                    } else if (root.replayRunning) {
+                        Quickshell.execDetached(["enyxma-record", "replay", "save"])
+                    }
+                } else {
+                    Quickshell.execDetached(["enyxma-record", "panel", "toggle"])
+                }
+            }
+        }
+    }
+}
+

@@ -63,6 +63,13 @@ impl From<QualityArg> for QualityPreset {
     }
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum PanelAction {
+    Toggle,
+    Open,
+    Close,
+}
+
 #[derive(Subcommand)]
 enum Commands {
     Status {
@@ -93,6 +100,8 @@ enum Commands {
         #[arg(long)]
         copy_path: bool,
         #[arg(long)]
+        quiet_start: bool,
+        #[arg(long)]
         file: Option<String>,
     },
     Stop,
@@ -106,6 +115,10 @@ enum Commands {
     },
     Pause,
     Discard,
+    Panel {
+        #[arg(value_enum, default_value_t = PanelAction::Toggle)]
+        action: PanelAction,
+    },
     Replay {
         #[command(subcommand)]
         action: ReplayCommands,
@@ -159,9 +172,10 @@ fn main() {
             no_denoise,
             no_cursor,
             copy_path,
+            quiet_start,
             file,
         } => {
-            let Some(opts) = build_start_options(
+            let Some(mut opts) = build_start_options(
                 target,
                 output,
                 region,
@@ -177,6 +191,7 @@ fn main() {
             ) else {
                 return;
             };
+            opts.quiet_start = quiet_start;
             handle_single(Request::Start { opts }, false);
         }
         Commands::Stop => handle_single(Request::Stop, false),
@@ -212,6 +227,7 @@ fn main() {
         }
         Commands::Pause => handle_single(Request::Pause, false),
         Commands::Discard => handle_single(Request::Discard, false),
+        Commands::Panel { action } => handle_panel(action),
         Commands::Replay { action } => match action {
             ReplayCommands::Start {
                 output,
@@ -425,5 +441,98 @@ fn watch_stream() {
         if !trimmed.is_empty() {
             println!("{trimmed}");
         }
+    }
+}
+
+fn resolve_studio_qml() -> Option<std::path::PathBuf> {
+    if let Ok(env_path) = std::env::var("ENYXMA_RECORD_STUDIO_QML") {
+        let trimmed = env_path.trim();
+        if !trimmed.is_empty() {
+            let p = std::path::PathBuf::from(trimmed);
+            if p.exists() {
+                return Some(p);
+            }
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(rel) = exe
+            .parent()
+            .and_then(|d| d.parent())
+            .map(|prefix| prefix.join("share/enyxma-record/studio/shell.qml"))
+        {
+            if rel.exists() {
+                return Some(rel);
+            }
+        }
+    }
+
+    let sys_path =
+        std::path::PathBuf::from("/run/current-system/sw/share/enyxma-record/studio/shell.qml");
+    if sys_path.exists() {
+        return Some(sys_path);
+    }
+
+    None
+}
+
+fn handle_panel(action: PanelAction) {
+    let action_str = match action {
+        PanelAction::Toggle => "toggle",
+        PanelAction::Open => "open",
+        PanelAction::Close => "close",
+    };
+
+    let Some(qml_path) = resolve_studio_qml() else {
+        eprintln!("enyxma-record: Studio UI QML not found");
+        std::process::exit(1);
+    };
+    let qml_str = qml_path.to_string_lossy();
+
+    let ipc_ok = Command::new("quickshell")
+        .args([
+            "-p",
+            qml_str.as_ref(),
+            "ipc",
+            "call",
+            "record-studio",
+            action_str,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+
+    if ipc_ok || matches!(action, PanelAction::Close) {
+        return;
+    }
+
+    let studio_bin = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("enyxma-record-studio")))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| "enyxma-record-studio".into());
+
+    let spawned = Command::new(studio_bin)
+        .env("ENYXMA_RECORD_OPEN_ON_START", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .is_ok();
+
+    if !spawned
+        && Command::new("quickshell")
+            .args(["-p", qml_str.as_ref()])
+            .env("ENYXMA_RECORD_OPEN_ON_START", "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .is_err()
+    {
+        eprintln!("enyxma-record: failed to launch Studio UI");
+        std::process::exit(1);
     }
 }
