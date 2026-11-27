@@ -51,10 +51,10 @@ in
         After = [ "graphical-session.target" "pipewire.service" ];
       };
       Service = {
+        # NoNewPrivileges must stay unset so /run/wrappers/bin/gsr-kms-server can inherit cap_sys_admin+ep.
         ExecStart = "${cfg.package}/bin/enyxma-recordd";
         Restart = "on-failure";
         RestartSec = "2s";
-        NoNewPrivileges = true;
       };
       Install = {
         WantedBy = [ "graphical-session.target" ];
