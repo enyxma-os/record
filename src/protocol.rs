@@ -38,24 +38,6 @@ pub fn is_valid_region_geometry(s: &str) -> bool {
     normalize_region_geometry(s).is_some()
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ExportPreset {
-    Social,
-    Mockup,
-    AutoZoom,
-}
-
-impl ExportPreset {
-    pub fn as_suffix(self) -> &'static str {
-        match self {
-            Self::Social => "social",
-            Self::Mockup => "mockup",
-            Self::AutoZoom => "zoom",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum VideoCodec {
@@ -209,10 +191,6 @@ pub struct DaemonState {
     pub noise_suppression: bool,
     pub replay_running: bool,
     pub replay_buffer_seconds: Option<u32>,
-    #[serde(default)]
-    pub export_active: bool,
-    #[serde(default)]
-    pub export_preset: Option<String>,
     pub last_saved_path: Option<String>,
     pub last_error: Option<String>,
 }
@@ -233,7 +211,6 @@ pub enum Request {
     History { limit: Option<usize> },
     DeleteHistory { path: String },
     ClearError,
-    Export { path: String, preset: ExportPreset },
     OnSaved { path: String, kind: String },
     Subscribe,
 }

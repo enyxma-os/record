@@ -116,18 +116,6 @@ pub fn history_path() -> PathBuf {
     state_dir().join("history.json")
 }
 
-pub fn traces_dir() -> PathBuf {
-    state_dir().join("traces")
-}
-
-pub fn trace_path_for_video(video_path: &std::path::Path) -> PathBuf {
-    let stem = video_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("recording");
-    traces_dir().join(format!("{stem}.cursor.json"))
-}
-
 pub fn load_user_config() -> UserConfig {
     let path = config_dir().join("record.json");
     let Ok(raw) = fs::read_to_string(path) else {

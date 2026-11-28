@@ -142,7 +142,6 @@ async fn handle_client(stream: UnixStream, engine: RecordEngine) {
             Request::History { limit } => engine.history(limit).await,
             Request::DeleteHistory { path } => engine.delete_history(&path).await,
             Request::ClearError => engine.clear_error().await,
-            Request::Export { path, preset } => engine.enqueue_export(&path, preset).await,
             Request::OnSaved { path, kind } => engine.on_saved(path, kind).await,
             Request::Subscribe => unreachable!(),
         };

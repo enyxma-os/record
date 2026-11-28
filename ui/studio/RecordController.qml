@@ -23,9 +23,6 @@ Item {
     property int activeFps: 60
     property bool replayRunning: false
     property int replayBufferSeconds: 60
-    property bool exportActive: false
-    property string exportPreset: ""
-    property string expandedExportPath: ""
     property string lastSavedPath: ""
     property string lastError: ""
 
@@ -301,12 +298,6 @@ Item {
         Quickshell.execDetached(["enyxma-record", "clear-error"])
     }
 
-    function startExport(path, preset) {
-        if (!path || !preset) return
-        root.expandedExportPath = ""
-        Quickshell.execDetached(["enyxma-record", "export", path, "--preset", preset])
-    }
-
     function openFolder() {
         Quickshell.execDetached(["enyxma-record", "open-dir"])
     }
@@ -327,8 +318,6 @@ Item {
             root.activeFps = typeof st.fps === "number" ? st.fps : root.fps
             root.replayRunning = st.replay_running === true
             if (typeof st.replay_buffer_seconds === "number") root.replayBufferSeconds = st.replay_buffer_seconds
-            root.exportActive = st.export_active === true
-            root.exportPreset = st.export_preset ? String(st.export_preset) : ""
             var prevSaved = root.lastSavedPath
             root.lastSavedPath = st.last_saved_path ? String(st.last_saved_path) : ""
             root.lastError = st.last_error ? String(st.last_error) : ""
