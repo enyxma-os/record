@@ -13,6 +13,15 @@ ShellRoot {
     RecordController {
         id: recordCtrl
         onOpened: recordTheme.reload()
+        onHudEvent: (kind) => {
+            if (kind === "paused") {
+                recordCtrl.triggerOsd("⏸", recordTheme.t("Kayıt Duraklatıldı", "Recording Paused"))
+            } else if (kind === "resumed") {
+                recordCtrl.triggerOsd("▶", recordTheme.t("Kayıt Devam Ediyor", "Recording Resumed"))
+            } else if (kind === "replay_saved") {
+                recordCtrl.triggerOsd("★", recordTheme.t("Son An Kaydedildi", "Moment Saved"))
+            }
+        }
     }
 
     IpcHandler {
@@ -21,8 +30,109 @@ ShellRoot {
         function toggle(): void { recordCtrl.toggle() }
         function open(): void { recordCtrl.open() }
         function close(): void { recordCtrl.close() }
+        function showOsd(badge: string, text: string): void { recordCtrl.triggerOsd(badge, text) }
     }
 
+    // ── Click-Through Outside-Box Corner Reticle ─────────────────────
+    PanelWindow {
+        id: reticleWin
+
+        visible: recordCtrl.showReticle
+            && recordCtrl.activeRegion !== null
+            && (recordCtrl.status === "recording" || recordCtrl.status === "paused")
+        anchors { top: true; left: true; right: true; bottom: true }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "enyxma-record-reticle"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+
+        readonly property int rx: recordCtrl.activeRegion ? Math.max(0, recordCtrl.activeRegion.x - 4) : 0
+        readonly property int ry: recordCtrl.activeRegion ? Math.max(0, recordCtrl.activeRegion.y - 4) : 0
+        readonly property int rw: recordCtrl.activeRegion ? Math.min(reticleWin.width - rx, recordCtrl.activeRegion.w + 8) : 0
+        readonly property int rh: recordCtrl.activeRegion ? Math.min(reticleWin.height - ry, recordCtrl.activeRegion.h + 8) : 0
+        readonly property color strokeCol: recordCtrl.status === "paused" ? recordTheme.accent : recordTheme.danger
+        readonly property int arm: 18
+        readonly property int thick: 2
+
+        Item {
+            visible: reticleWin.rw > 20 && reticleWin.rh > 20
+            x: reticleWin.rx
+            y: reticleWin.ry
+            width: reticleWin.rw
+            height: reticleWin.rh
+
+            // Top-left
+            Rectangle { x: 0; y: 0; width: reticleWin.arm; height: reticleWin.thick; color: reticleWin.strokeCol }
+            Rectangle { x: 0; y: 0; width: reticleWin.thick; height: reticleWin.arm; color: reticleWin.strokeCol }
+
+            // Top-right
+            Rectangle { x: parent.width - reticleWin.arm; y: 0; width: reticleWin.arm; height: reticleWin.thick; color: reticleWin.strokeCol }
+            Rectangle { x: parent.width - reticleWin.thick; y: 0; width: reticleWin.thick; height: reticleWin.arm; color: reticleWin.strokeCol }
+
+            // Bottom-left
+            Rectangle { x: 0; y: parent.height - reticleWin.thick; width: reticleWin.arm; height: reticleWin.thick; color: reticleWin.strokeCol }
+            Rectangle { x: 0; y: parent.height - reticleWin.arm; width: reticleWin.thick; height: reticleWin.arm; color: reticleWin.strokeCol }
+
+            // Bottom-right
+            Rectangle { x: parent.width - reticleWin.arm; y: parent.height - reticleWin.thick; width: reticleWin.arm; height: reticleWin.thick; color: reticleWin.strokeCol }
+            Rectangle { x: parent.width - reticleWin.thick; y: parent.height - reticleWin.arm; width: reticleWin.thick; height: reticleWin.arm; color: reticleWin.strokeCol }
+        }
+    }
+
+    // ── Click-Through Privacy-Safe Action HUD OSD ────────────────────
+    PanelWindow {
+        id: osdWin
+
+        visible: recordCtrl.osdVisible
+        anchors { bottom: true }
+        margins { bottom: 56 }
+        implicitWidth: osdPill.implicitWidth + 4
+        implicitHeight: 40
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "enyxma-record-osd"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+
+        Rectangle {
+            id: osdPill
+            anchors.centerIn: parent
+            implicitWidth: osdRow.implicitWidth + 24
+            implicitHeight: 36
+            radius: recordTheme.radiusBtn
+            color: recordTheme.bgPanel
+            border.width: 1
+            border.color: recordTheme.accent
+
+            Row {
+                id: osdRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                Text {
+                    visible: recordCtrl.osdBadge.length > 0
+                    text: recordCtrl.osdBadge
+                    color: recordTheme.accent
+                    font.family: recordTheme.fontMono
+                    font.pixelSize: 13
+                    font.bold: true
+                }
+
+                Text {
+                    text: recordCtrl.osdText
+                    color: recordTheme.textPrimary
+                    font.family: recordTheme.fontBody
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+    // ── Studio Control Panel & Countdown Overlay ─────────────────────
     PanelWindow {
         id: studioWin
 
@@ -33,6 +143,9 @@ ShellRoot {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "enyxma-record"
         WlrLayershell.keyboardFocus: recordCtrl.isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+        readonly property bool placeLeft: recordCtrl.activeRegion !== null
+            && (recordCtrl.activeRegion.x + recordCtrl.activeRegion.w / 2) >= (studioWin.width / 2)
 
         Shortcut {
             sequences: ["Escape"]
@@ -85,13 +198,8 @@ ShellRoot {
             visible: recordCtrl.isOpen
             theme: recordTheme
             ctrl: recordCtrl
-            anchors {
-                top: parent.top
-                right: parent.right
-                topMargin: 46
-                rightMargin: 16
-            }
+            x: studioWin.placeLeft ? 16 : Math.max(16, studioWin.width - width - 16)
+            y: 46
         }
     }
 }
-

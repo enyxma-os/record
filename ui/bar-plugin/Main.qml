@@ -196,10 +196,14 @@ Item {
             id: ma
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
             onClicked: (mouse) => {
-                if (mouse.button === Qt.RightButton) {
+                if (mouse.button === Qt.MiddleButton) {
+                    if (root.status === "recording" || root.status === "paused") {
+                        Quickshell.execDetached(["enyxma-record", "pause"])
+                    }
+                } else if (mouse.button === Qt.RightButton) {
                     if (root.status === "recording" || root.status === "paused") {
                         Quickshell.execDetached(["enyxma-record", "stop"])
                     } else if (root.replayRunning) {

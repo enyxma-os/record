@@ -772,6 +772,21 @@ Rectangle {
                                 onClicked: ctrl.setPref(() => { ctrl.noiseSuppression = !ctrl.noiseSuppression })
                             }
                         }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: (ctrl.showReticle ? "✓ " : "") + theme.t("Alan Çerçevesi", "Region Frame")
+                                active: ctrl.showReticle
+                                onClicked: ctrl.setPref(() => { ctrl.showReticle = !ctrl.showReticle })
+                            }
+                            SegButton {
+                                label: (ctrl.showOsd ? "✓ " : "") + theme.t("Durum Balonu", "Action HUD")
+                                active: ctrl.showOsd
+                                onClicked: ctrl.setPref(() => { ctrl.showOsd = !ctrl.showOsd })
+                            }
+                        }
                     }
                 }
 

@@ -6,6 +6,7 @@ Item {
     id: root
 
     signal opened()
+    signal hudEvent(string kind)
 
     readonly property string _xdgConfig: Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")
     readonly property string configDir: _xdgConfig + "/enyxma"
@@ -44,9 +45,20 @@ Item {
     property bool noiseSuppression: true
     property bool cursor: true
     property bool copyPath: false
+    property bool showReticle: true
+    property bool showOsd: true
     property int countdownSecs: 0
     property int replaySeconds: 60
     property string recordingsDir: ""
+
+    // Active region coordinates parsed from targetLabel ("region:WxH+X+Y")
+    property var activeRegion: null
+
+    // Privacy-safe action HUD OSD
+    property string osdBadge: ""
+    property string osdText: ""
+    property bool osdVisible: false
+    property bool _watchInitialized: false
 
     // Countdown & capture sequencing
     property int countdownValue: 0
@@ -68,6 +80,14 @@ Item {
     function toggle() {
         if (root.isOpen) root.close()
         else root.open()
+    }
+
+    function triggerOsd(badge, text) {
+        if (!root.showOsd) return
+        root.osdBadge = String(badge || "")
+        root.osdText = String(text || "")
+        root.osdVisible = true
+        osdHideTimer.restart()
     }
 
     function escapePressed() {
@@ -111,6 +131,8 @@ Item {
             noise_suppression: root.noiseSuppression,
             cursor: root.cursor,
             copy_path: root.copyPath,
+            show_reticle: root.showReticle,
+            show_osd: root.showOsd,
             countdown_secs: root.countdownSecs,
             replay_seconds: root.replaySeconds,
             recordings_dir: root.recordingsDir.length > 0 ? root.recordingsDir : null
@@ -138,6 +160,8 @@ Item {
             if (typeof d.noise_suppression === "boolean") root.noiseSuppression = d.noise_suppression
             if (typeof d.cursor === "boolean") root.cursor = d.cursor
             if (typeof d.copy_path === "boolean") root.copyPath = d.copy_path
+            if (typeof d.show_reticle === "boolean") root.showReticle = d.show_reticle
+            if (typeof d.show_osd === "boolean") root.showOsd = d.show_osd
             if (typeof d.countdown_secs === "number") root.countdownSecs = d.countdown_secs === 3 ? 3 : 0
             if (typeof d.replay_seconds === "number" && d.replay_seconds >= 5) root.replaySeconds = Math.round(d.replay_seconds)
             if (typeof d.recordings_dir === "string") root.recordingsDir = d.recordings_dir
@@ -285,12 +309,10 @@ Item {
             var d = JSON.parse(s)
             if (!d || typeof d !== "object") return
             var st = (typeof d.state === "object" && d.state !== null) ? d.state : d
+            var prevStatus = root.status
             var rawStatus = typeof st.status === "string" ? st.status : "idle"
-            if (rawStatus === "idle" || rawStatus === "recording" || rawStatus === "paused" || rawStatus === "saving") {
-                root.status = rawStatus
-            } else {
-                root.status = "idle"
-            }
+            var nextStatus = (rawStatus === "idle" || rawStatus === "recording" || rawStatus === "paused" || rawStatus === "saving") ? rawStatus : "idle"
+            root.status = nextStatus
             if (typeof st.elapsed_ms === "number") root.elapsedMs = st.elapsed_ms
             root.targetLabel = st.target_label ? String(st.target_label) : ""
             root.activeFps = typeof st.fps === "number" ? st.fps : root.fps
@@ -299,6 +321,32 @@ Item {
             var prevSaved = root.lastSavedPath
             root.lastSavedPath = st.last_saved_path ? String(st.last_saved_path) : ""
             root.lastError = st.last_error ? String(st.last_error) : ""
+
+            var m = (nextStatus === "recording" || nextStatus === "paused")
+                ? root.targetLabel.match(/^region:(\d+)x(\d+)\+(\d+)\+(\d+)$/)
+                : null
+            if (m) {
+                root.activeRegion = {
+                    w: parseInt(m[1], 10),
+                    h: parseInt(m[2], 10),
+                    x: parseInt(m[3], 10),
+                    y: parseInt(m[4], 10)
+                }
+            } else {
+                root.activeRegion = null
+            }
+
+            if (root._watchInitialized) {
+                if (prevStatus === "recording" && nextStatus === "paused") {
+                    root.hudEvent("paused")
+                } else if (prevStatus === "paused" && nextStatus === "recording") {
+                    root.hudEvent("resumed")
+                } else if (root.lastSavedPath !== "" && root.lastSavedPath !== prevSaved && root.replayRunning && nextStatus === "idle") {
+                    root.hudEvent("replay_saved")
+                }
+            }
+            root._watchInitialized = true
+
             if (root.lastSavedPath !== "" && root.lastSavedPath !== prevSaved) {
                 root.refreshHistory()
             }
@@ -483,6 +531,13 @@ Item {
         interval: 1600
         repeat: false
         onTriggered: root.copiedPath = ""
+    }
+
+    Timer {
+        id: osdHideTimer
+        interval: 1500
+        repeat: false
+        onTriggered: root.osdVisible = false
     }
 
     Process {

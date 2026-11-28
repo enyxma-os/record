@@ -141,6 +141,10 @@ enum Commands {
         path: String,
     },
     OpenDir,
+    Osd {
+        badge: String,
+        text: String,
+    },
     Watch,
 }
 
@@ -266,6 +270,7 @@ fn main() {
         Commands::ClearError => handle_single(Request::ClearError, false),
         Commands::Copy { path } => handle_copy_file(&path),
         Commands::OpenDir => handle_open_dir(),
+        Commands::Osd { badge, text } => handle_osd(&badge, &text),
         Commands::Watch => watch_stream(),
     }
 }
@@ -666,4 +671,26 @@ fn handle_copy_file(path: &str) {
         let _ = stdin.write_all(uri.as_bytes());
     }
     let _ = child.wait();
+}
+
+fn handle_osd(badge: &str, text: &str) {
+    let Some(qml_path) = resolve_studio_qml() else {
+        return;
+    };
+    let qml_str = qml_path.to_string_lossy();
+    let _ = Command::new("quickshell")
+        .args([
+            "-p",
+            qml_str.as_ref(),
+            "ipc",
+            "call",
+            "record-studio",
+            "showOsd",
+            badge,
+            text,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }

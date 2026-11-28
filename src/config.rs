@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::protocol::{QualityPreset, StartOptions, VideoCodec};
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UserConfig {
@@ -17,6 +21,10 @@ pub struct UserConfig {
     pub noise_suppression: bool,
     pub cursor: bool,
     pub copy_path: bool,
+    #[serde(default = "default_true")]
+    pub show_reticle: bool,
+    #[serde(default = "default_true")]
+    pub show_osd: bool,
     pub countdown_secs: u32,
     pub replay_seconds: u32,
     pub recordings_dir: Option<String>,
@@ -34,6 +42,8 @@ impl Default for UserConfig {
             noise_suppression: true,
             cursor: true,
             copy_path: false,
+            show_reticle: true,
+            show_osd: true,
             countdown_secs: 0,
             replay_seconds: 60,
             recordings_dir: None,
