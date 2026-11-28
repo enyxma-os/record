@@ -13,6 +13,7 @@ Item {
 
     property bool isOpen: Quickshell.env("ENYXMA_RECORD_OPEN_ON_START") === "1"
     property string activeTab: "capture"
+    property bool showAdvanced: false
 
     // Live daemon state
     property string status: "idle"
@@ -269,15 +270,21 @@ Item {
         try {
             var d = JSON.parse(s)
             if (!d || typeof d !== "object") return
-            if (typeof d.status === "string") root.status = d.status
-            if (typeof d.elapsed_ms === "number") root.elapsedMs = d.elapsed_ms
-            root.targetLabel = d.target_label ? String(d.target_label) : ""
-            root.activeFps = typeof d.fps === "number" ? d.fps : root.fps
-            root.replayRunning = d.replay_running === true
-            if (typeof d.replay_buffer_seconds === "number") root.replayBufferSeconds = d.replay_buffer_seconds
+            var st = (typeof d.state === "object" && d.state !== null) ? d.state : d
+            var rawStatus = typeof st.status === "string" ? st.status : "idle"
+            if (rawStatus === "idle" || rawStatus === "recording" || rawStatus === "paused" || rawStatus === "saving") {
+                root.status = rawStatus
+            } else {
+                root.status = "idle"
+            }
+            if (typeof st.elapsed_ms === "number") root.elapsedMs = st.elapsed_ms
+            root.targetLabel = st.target_label ? String(st.target_label) : ""
+            root.activeFps = typeof st.fps === "number" ? st.fps : root.fps
+            root.replayRunning = st.replay_running === true
+            if (typeof st.replay_buffer_seconds === "number") root.replayBufferSeconds = st.replay_buffer_seconds
             var prevSaved = root.lastSavedPath
-            root.lastSavedPath = d.last_saved_path ? String(d.last_saved_path) : ""
-            root.lastError = d.last_error ? String(d.last_error) : ""
+            root.lastSavedPath = st.last_saved_path ? String(st.last_saved_path) : ""
+            root.lastError = st.last_error ? String(st.last_error) : ""
             if (root.lastSavedPath !== "" && root.lastSavedPath !== prevSaved) {
                 root.refreshHistory()
             }

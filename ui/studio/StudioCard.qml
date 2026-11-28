@@ -7,7 +7,7 @@ Rectangle {
     required property var theme
     required property var ctrl
 
-    implicitWidth: 428
+    implicitWidth: 420
     implicitHeight: Math.min(640, mainCol.implicitHeight + 28)
     radius: theme.radiusPanel
     color: theme.bgPanel
@@ -38,7 +38,7 @@ Rectangle {
         signal clicked()
 
         Layout.fillWidth: true
-        implicitHeight: 30
+        implicitHeight: 32
         radius: theme.radiusBtn
         color: seg.active ? theme.accent : (segMa.containsMouse && seg.enabledBtn ? theme.surface2 : theme.surface1)
         border.width: 1
@@ -69,7 +69,6 @@ Rectangle {
         property string title: ""
         property string subtitle: ""
         property bool checked: false
-        property string badge: ""
         signal toggled()
 
         Layout.fillWidth: true
@@ -89,33 +88,12 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 1
 
-                RowLayout {
-                    spacing: 6
-                    Text {
-                        text: trow.title
-                        color: theme.textPrimary
-                        font.family: theme.fontBody
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-                    Rectangle {
-                        visible: trow.badge.length > 0
-                        radius: theme.isGotham ? 0 : 4
-                        color: theme.accentDim
-                        border.width: 1
-                        border.color: theme.accent
-                        implicitWidth: badgeTxt.implicitWidth + 10
-                        implicitHeight: 16
-                        Text {
-                            id: badgeTxt
-                            anchors.centerIn: parent
-                            text: trow.badge
-                            color: theme.accent
-                            font.family: theme.fontMono
-                            font.pixelSize: 9
-                            font.bold: true
-                        }
-                    }
+                Text {
+                    text: trow.title
+                    color: theme.textPrimary
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    font.bold: true
                 }
 
                 Text {
@@ -194,26 +172,6 @@ Rectangle {
             }
 
             Rectangle {
-                visible: ctrl.rnnoiseAvailable
-                radius: theme.isGotham ? 0 : 6
-                color: theme.surface1
-                border.width: 1
-                border.color: theme.borderSubtle
-                implicitWidth: rnTxt.implicitWidth + 12
-                implicitHeight: 22
-
-                Text {
-                    id: rnTxt
-                    anchors.centerIn: parent
-                    text: "RNNoise"
-                    color: theme.accent
-                    font.family: theme.fontMono
-                    font.pixelSize: 10
-                    font.bold: true
-                }
-            }
-
-            Rectangle {
                 implicitWidth: 26
                 implicitHeight: 26
                 radius: theme.radiusBtn
@@ -239,9 +197,9 @@ Rectangle {
             }
         }
 
-        // ── Live Recording Control Banner ────────────────────────────
+        // ── Active Recording Banner ──────────────────────────────────
         Rectangle {
-            visible: ctrl.status !== "idle"
+            visible: ctrl.status === "recording" || ctrl.status === "paused" || ctrl.status === "saving"
             Layout.fillWidth: true
             implicitHeight: activeCol.implicitHeight + 20
             radius: theme.radiusCard
@@ -251,10 +209,7 @@ Rectangle {
 
             ColumnLayout {
                 id: activeCol
-                anchors {
-                    fill: parent
-                    margins: 10
-                }
+                anchors { fill: parent; margins: 10 }
                 spacing: 10
 
                 RowLayout {
@@ -267,18 +222,18 @@ Rectangle {
 
                         Text {
                             text: ctrl.status === "paused"
-                                ? theme.t("KAYIT DURAKLATILDI", "RECORDING PAUSED")
+                                ? theme.t("DURAKLATILDI", "PAUSED")
                                 : (ctrl.status === "saving"
-                                    ? theme.t("DOSYA KAYDEDİLİYOR...", "SAVING RECORDING...")
-                                    : theme.t("CANLI KAYIT DEVAM EDİYOR", "LIVE RECORDING ACTIVE"))
+                                    ? theme.t("KAYDEDİLİYOR...", "SAVING...")
+                                    : theme.t("KAYIT DEVAM EDİYOR", "RECORDING"))
                             color: ctrl.status === "paused" ? theme.accent : theme.danger
                             font.family: theme.fontMono
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: true
                         }
 
                         Text {
-                            text: (ctrl.targetLabel.length > 0 ? ctrl.targetLabel : "screen") + " · " + ctrl.activeFps + " fps"
+                            text: (ctrl.targetLabel.length > 0 ? ctrl.targetLabel : theme.t("Tam Ekran", "Screen")) + " · " + ctrl.activeFps + " fps"
                             color: theme.textSecondary
                             font.family: theme.fontMono
                             font.pixelSize: 11
@@ -300,7 +255,7 @@ Rectangle {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 34
+                        implicitHeight: 36
                         radius: theme.radiusBtn
                         color: stopMa.containsMouse ? theme.danger : theme.surface2
                         border.width: 1
@@ -326,7 +281,7 @@ Rectangle {
 
                     Rectangle {
                         implicitWidth: 108
-                        implicitHeight: 34
+                        implicitHeight: 36
                         radius: theme.radiusBtn
                         color: pauseMa.containsMouse ? theme.accent : theme.surface2
                         border.width: 1
@@ -353,8 +308,8 @@ Rectangle {
                     }
 
                     Rectangle {
-                        implicitWidth: 74
-                        implicitHeight: 34
+                        implicitWidth: 82
+                        implicitHeight: 36
                         radius: theme.radiusBtn
                         color: discMa.containsMouse ? theme.danger : theme.surface2
                         border.width: 1
@@ -362,7 +317,7 @@ Rectangle {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "✕  " + theme.t("Sil", "Discard")
+                            text: "✕  " + theme.t("İptal Et", "Discard")
                             color: discMa.containsMouse ? theme.dangerFg : theme.textSecondary
                             font.family: theme.fontBody
                             font.pixelSize: 11
@@ -407,12 +362,12 @@ Rectangle {
             spacing: 6
 
             SegButton {
-                label: theme.t("Stüdyo", "Studio")
+                label: theme.t("Kaydet", "Record")
                 active: ctrl.activeTab === "capture"
                 onClicked: ctrl.activeTab = "capture"
             }
             SegButton {
-                label: theme.t("Anlık Tekrar", "Replay") + (ctrl.replayRunning ? " ●" : "")
+                label: theme.t("Son Anlar", "Replay") + (ctrl.replayRunning ? " ●" : "")
                 active: ctrl.activeTab === "replay"
                 onClicked: ctrl.activeTab = "replay"
             }
@@ -426,15 +381,14 @@ Rectangle {
             }
         }
 
-        // ── TAB 1: STUDIO CAPTURE ────────────────────────────────────
+        // ── TAB 1: RECORD ────────────────────────────────────────────
         ColumnLayout {
             visible: ctrl.activeTab === "capture"
             Layout.fillWidth: true
             spacing: 10
 
-            // Target selection
             Text {
-                text: theme.t("YAKALAMA HEDEFİ", "CAPTURE TARGET")
+                text: theme.t("NE KAYDEDİLSİN", "WHAT TO RECORD")
                 color: theme.textSecondary
                 font.family: theme.fontMono
                 font.pixelSize: 10
@@ -445,7 +399,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 6
                 SegButton {
-                    label: theme.t("Ekran", "Screen")
+                    label: theme.t("Tam Ekran", "Full Screen")
                     active: ctrl.target === "screen"
                     onClicked: ctrl.setPref(() => { ctrl.target = "screen" })
                 }
@@ -455,13 +409,12 @@ Rectangle {
                     onClicked: ctrl.setPref(() => { ctrl.target = "portal" })
                 }
                 SegButton {
-                    label: theme.t("Bölge", "Region")
+                    label: theme.t("Alan Seç", "Select Area")
                     active: ctrl.target === "region"
                     onClicked: ctrl.setPref(() => { ctrl.target = "region" })
                 }
             }
 
-            // Monitor selector if > 1 monitor and target === "screen"
             RowLayout {
                 visible: ctrl.target === "screen" && ctrl.monitors.length > 1
                 Layout.fillWidth: true
@@ -478,9 +431,8 @@ Rectangle {
                 }
             }
 
-            // Audio toggles
             Text {
-                text: theme.t("SES KAYNAKLARI", "AUDIO SOURCES")
+                text: theme.t("SES", "AUDIO")
                 color: theme.textSecondary
                 font.family: theme.fontMono
                 font.pixelSize: 10
@@ -488,133 +440,179 @@ Rectangle {
             }
 
             ToggleRow {
-                title: theme.t("Masaüstü Sesi", "Desktop Audio")
-                subtitle: theme.t("Sistem çıkışını PipeWire üzerinden kaydet", "Capture system output via PipeWire")
+                title: theme.t("Bilgisayar Sesi", "System Audio")
+                subtitle: theme.t("Oyun, video ve uygulama sesleri", "Games, videos, and app audio")
                 checked: ctrl.desktopAudio
                 onToggled: ctrl.setPref(() => { ctrl.desktopAudio = !ctrl.desktopAudio })
             }
 
             ToggleRow {
                 title: theme.t("Mikrofon", "Microphone")
-                subtitle: ctrl.rnnoiseAvailable && ctrl.noiseSuppression
-                    ? theme.t("RNNoise yapay zeka gürültü engelleme aktif", "RNNoise noise suppression active")
-                    : theme.t("Varsayılan mikrofon girişi", "Default microphone input")
+                subtitle: theme.t("Sesiniz otomatik gürültü azaltma ile kaydedilir", "Recorded with automatic noise reduction")
                 checked: ctrl.micAudio
                 onToggled: ctrl.setPref(() => { ctrl.micAudio = !ctrl.micAudio })
             }
 
-            ToggleRow {
-                visible: ctrl.micAudio
-                title: theme.t("RNNoise Gürültü Engelleme", "RNNoise Denoise")
-                subtitle: ctrl.rnnoiseAvailable
-                    ? theme.t("Sanal filtre zinciri hazır", "Virtual filter chain ready")
-                    : theme.t("Sistemde rnnoise_source bulunamadı", "rnnoise_source not found on system")
-                badge: ctrl.rnnoiseAvailable ? "PIPEWIRE" : ""
-                checked: ctrl.noiseSuppression
-                onToggled: ctrl.setPref(() => { ctrl.noiseSuppression = !ctrl.noiseSuppression })
-            }
-
-            // Video parameters
-            Text {
-                text: theme.t("VİDEO VE ZAMANLAMA", "VIDEO & TIMING")
-                color: theme.textSecondary
-                font.family: theme.fontMono
-                font.pixelSize: 10
-                font.bold: true
-            }
-
-            RowLayout {
+            // Collapsible Advanced Settings
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: "30 FPS"
-                    active: ctrl.fps === 30
-                    onClicked: ctrl.setPref(() => { ctrl.fps = 30 })
+                implicitHeight: 32
+                radius: theme.radiusBtn
+                color: advMa.containsMouse ? theme.surface2 : "transparent"
+                border.width: 1
+                border.color: theme.borderSubtle
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+
+                    Text {
+                        text: (ctrl.showAdvanced ? "▾ " : "▸ ") + theme.t("Gelişmiş Ayarlar", "Advanced Settings")
+                        color: theme.textSecondary
+                        font.family: theme.fontBody
+                        font.pixelSize: 11
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+
+                    Text {
+                        text: ctrl.fps + " fps · " + ctrl.codec.toUpperCase()
+                        color: theme.textSecondary
+                        font.family: theme.fontMono
+                        font.pixelSize: 10
+                    }
                 }
-                SegButton {
-                    label: "60 FPS"
-                    active: ctrl.fps === 60
-                    onClicked: ctrl.setPref(() => { ctrl.fps = 60 })
-                }
-                SegButton {
-                    label: "120 FPS"
-                    active: ctrl.fps === 120
-                    onClicked: ctrl.setPref(() => { ctrl.fps = 120 })
+
+                MouseArea {
+                    id: advMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ctrl.showAdvanced = !ctrl.showAdvanced
                 }
             }
 
-            RowLayout {
+            ColumnLayout {
+                visible: ctrl.showAdvanced
                 Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: "H.264"
-                    active: ctrl.codec === "h264"
-                    onClicked: ctrl.setPref(() => { ctrl.codec = "h264" })
-                }
-                SegButton {
-                    label: "HEVC"
-                    active: ctrl.codec === "hevc"
-                    onClicked: ctrl.setPref(() => { ctrl.codec = "hevc" })
-                }
-                SegButton {
-                    label: "AV1"
-                    active: ctrl.codec === "av1"
-                    onClicked: ctrl.setPref(() => { ctrl.codec = "av1" })
-                }
-            }
+                spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: theme.t("Orta", "Medium")
-                    active: ctrl.quality === "medium"
-                    onClicked: ctrl.setPref(() => { ctrl.quality = "medium" })
+                Text {
+                    text: theme.t("KARE HIZI VE BİÇİM", "FRAME RATE & FORMAT")
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: 10
+                    font.bold: true
                 }
-                SegButton {
-                    label: theme.t("Yüksek", "High")
-                    active: ctrl.quality === "high"
-                    onClicked: ctrl.setPref(() => { ctrl.quality = "high" })
-                }
-                SegButton {
-                    label: theme.t("Çok Yüksek", "Very High")
-                    active: ctrl.quality === "very_high"
-                    onClicked: ctrl.setPref(() => { ctrl.quality = "very_high" })
-                }
-                SegButton {
-                    label: "Ultra"
-                    active: ctrl.quality === "ultra"
-                    onClicked: ctrl.setPref(() => { ctrl.quality = "ultra" })
-                }
-            }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: theme.t("Anında Başlat", "Instant")
-                    active: ctrl.countdownSecs === 0
-                    onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 0 })
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SegButton {
+                        label: "30 FPS"
+                        active: ctrl.fps === 30
+                        onClicked: ctrl.setPref(() => { ctrl.fps = 30 })
+                    }
+                    SegButton {
+                        label: "60 FPS"
+                        active: ctrl.fps === 60
+                        onClicked: ctrl.setPref(() => { ctrl.fps = 60 })
+                    }
+                    SegButton {
+                        label: "120 FPS"
+                        active: ctrl.fps === 120
+                        onClicked: ctrl.setPref(() => { ctrl.fps = 120 })
+                    }
                 }
-                SegButton {
-                    label: theme.t("3 sn Geri Sayım", "3s Countdown")
-                    active: ctrl.countdownSecs === 3
-                    onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 3 })
-                }
-            }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: (ctrl.cursor ? "✓ " : "") + theme.t("İmleç", "Cursor")
-                    active: ctrl.cursor
-                    onClicked: ctrl.setPref(() => { ctrl.cursor = !ctrl.cursor })
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SegButton {
+                        label: "H.264"
+                        active: ctrl.codec === "h264"
+                        onClicked: ctrl.setPref(() => { ctrl.codec = "h264" })
+                    }
+                    SegButton {
+                        label: "HEVC"
+                        active: ctrl.codec === "hevc"
+                        onClicked: ctrl.setPref(() => { ctrl.codec = "hevc" })
+                    }
+                    SegButton {
+                        label: "AV1"
+                        active: ctrl.codec === "av1"
+                        onClicked: ctrl.setPref(() => { ctrl.codec = "av1" })
+                    }
                 }
-                SegButton {
-                    label: (ctrl.copyPath ? "✓ " : "") + theme.t("Yolu Kopyala", "Copy Path")
-                    active: ctrl.copyPath
-                    onClicked: ctrl.setPref(() => { ctrl.copyPath = !ctrl.copyPath })
+
+                Text {
+                    text: theme.t("KALİTE VE BAŞLATMA", "QUALITY & DELAY")
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: 10
+                    font.bold: true
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SegButton {
+                        label: theme.t("Orta", "Medium")
+                        active: ctrl.quality === "medium"
+                        onClicked: ctrl.setPref(() => { ctrl.quality = "medium" })
+                    }
+                    SegButton {
+                        label: theme.t("Yüksek", "High")
+                        active: ctrl.quality === "high"
+                        onClicked: ctrl.setPref(() => { ctrl.quality = "high" })
+                    }
+                    SegButton {
+                        label: theme.t("Çok Yüksek", "Very High")
+                        active: ctrl.quality === "very_high"
+                        onClicked: ctrl.setPref(() => { ctrl.quality = "very_high" })
+                    }
+                    SegButton {
+                        label: "Ultra"
+                        active: ctrl.quality === "ultra"
+                        onClicked: ctrl.setPref(() => { ctrl.quality = "ultra" })
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SegButton {
+                        label: theme.t("Anında", "Instant")
+                        active: ctrl.countdownSecs === 0
+                        onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 0 })
+                    }
+                    SegButton {
+                        label: theme.t("3 sn Geri Sayım", "3s Countdown")
+                        active: ctrl.countdownSecs === 3
+                        onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 3 })
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SegButton {
+                        label: (ctrl.cursor ? "✓ " : "") + theme.t("İmleci Göster", "Show Cursor")
+                        active: ctrl.cursor
+                        onClicked: ctrl.setPref(() => { ctrl.cursor = !ctrl.cursor })
+                    }
+                    SegButton {
+                        label: (ctrl.copyPath ? "✓ " : "") + theme.t("Yolu Kopyala", "Copy Path")
+                        active: ctrl.copyPath
+                        onClicked: ctrl.setPref(() => { ctrl.copyPath = !ctrl.copyPath })
+                    }
+                    SegButton {
+                        visible: ctrl.micAudio
+                        label: (ctrl.noiseSuppression ? "✓ " : "") + theme.t("Gürültü Azalt", "Denoise")
+                        active: ctrl.noiseSuppression
+                        onClicked: ctrl.setPref(() => { ctrl.noiseSuppression = !ctrl.noiseSuppression })
+                    }
                 }
             }
 
@@ -622,14 +620,14 @@ Rectangle {
             Rectangle {
                 visible: ctrl.status === "idle"
                 Layout.fillWidth: true
-                implicitHeight: 42
+                implicitHeight: 44
                 radius: theme.radiusBtn
                 color: startMa.containsMouse ? Qt.lighter(theme.accent, 1.08) : theme.accent
 
                 Text {
                     anchors.centerIn: parent
                     text: "●  " + (ctrl.target === "region"
-                        ? theme.t("BÖLGE SEÇ VE KAYDET", "SELECT REGION & RECORD")
+                        ? theme.t("ALAN SEÇ VE KAYDET", "SELECT AREA & RECORD")
                         : theme.t("KAYDI BAŞLAT", "START RECORDING"))
                     color: theme.accentFg
                     font.family: theme.fontHeader
@@ -647,7 +645,7 @@ Rectangle {
             }
         }
 
-        // ── TAB 2: REPLAY BUFFER ─────────────────────────────────────
+        // ── TAB 2: RECENT MOMENTS ────────────────────────────────────
         ColumnLayout {
             visible: ctrl.activeTab === "replay"
             Layout.fillWidth: true
@@ -668,8 +666,8 @@ Rectangle {
 
                     Text {
                         text: ctrl.replayRunning
-                            ? theme.t("ANLIK TEKRAR TAMPONU AKTİF", "REPLAY BUFFER RUNNING")
-                            : theme.t("RAM ÜZERİNDE ANLIK TEKRAR", "ZERO-DISK RAM REPLAY BUFFER")
+                            ? theme.t("SON ANLAR AÇIK", "RECENT MOMENTS ACTIVE")
+                            : theme.t("SON ANLARI YAKALA", "CAPTURE RECENT MOMENTS")
                         color: ctrl.replayRunning ? theme.accent : theme.textPrimary
                         font.family: theme.fontMono
                         font.pixelSize: 11
@@ -678,8 +676,8 @@ Rectangle {
 
                     Text {
                         text: theme.t(
-                            "Disk yazımı olmadan son saniyeleri RAM'de döngüde tutar; tek tıkla MP4 olarak kaydeder.",
-                            "Keeps the last seconds rolling in RAM with zero disk wear; saves MP4 on demand."
+                            "Açık tuttuğunuzda son saniyeleri arka planda saklar; önemli bir anı kaçırdığınızda tek tıkla videoya çevirir.",
+                            "Keeps recent moments ready in the background so you can save them to video with one click."
                         )
                         color: theme.textSecondary
                         font.family: theme.fontBody
@@ -691,7 +689,7 @@ Rectangle {
             }
 
             Text {
-                text: theme.t("TAMPON SÜRESİ", "BUFFER DURATION")
+                text: theme.t("SÜRE", "DURATION")
                 color: theme.textSecondary
                 font.family: theme.fontMono
                 font.pixelSize: 10
@@ -702,19 +700,19 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 6
                 SegButton {
-                    label: "30s"
+                    label: theme.t("30 sn", "30s")
                     active: ctrl.replaySeconds === 30
                     enabledBtn: !ctrl.replayRunning
                     onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 30 })
                 }
                 SegButton {
-                    label: "60s"
+                    label: theme.t("60 sn", "60s")
                     active: ctrl.replaySeconds === 60
                     enabledBtn: !ctrl.replayRunning
                     onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 60 })
                 }
                 SegButton {
-                    label: "120s"
+                    label: theme.t("120 sn", "120s")
                     active: ctrl.replaySeconds === 120
                     enabledBtn: !ctrl.replayRunning
                     onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 120 })
@@ -727,7 +725,7 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 38
+                    implicitHeight: 40
                     radius: theme.radiusBtn
                     color: repToggleMa.containsMouse
                         ? (ctrl.replayRunning ? theme.danger : Qt.lighter(theme.accent, 1.08))
@@ -738,8 +736,8 @@ Rectangle {
                     Text {
                         anchors.centerIn: parent
                         text: ctrl.replayRunning
-                            ? "■  " + theme.t("Tamponu Durdur", "Stop Buffer")
-                            : "▶  " + theme.t("Tamponu Başlat", "Start Buffer")
+                            ? "■  " + theme.t("Kapat", "Disable")
+                            : "▶  " + theme.t("Aç", "Enable")
                         color: ctrl.replayRunning
                             ? (repToggleMa.containsMouse ? theme.dangerFg : theme.textPrimary)
                             : theme.accentFg
@@ -760,13 +758,13 @@ Rectangle {
                 Rectangle {
                     visible: ctrl.replayRunning
                     Layout.fillWidth: true
-                    implicitHeight: 38
+                    implicitHeight: 40
                     radius: theme.radiusBtn
                     color: repSaveMa.containsMouse ? Qt.lighter(theme.accent, 1.08) : theme.accent
 
                     Text {
                         anchors.centerIn: parent
-                        text: "★  " + theme.t("Son Anı Kaydet", "Save Clip")
+                        text: "★  " + theme.t("Son Anı Kaydet", "Save Moment")
                         color: theme.accentFg
                         font.family: theme.fontBody
                         font.pixelSize: 12
@@ -883,7 +881,9 @@ Rectangle {
                                 Layout.fillWidth: true
                             }
                             Text {
-                                text: modelData.kind.toUpperCase() + " · " + modelData.sizeLabel
+                                text: (modelData.kind === "replay"
+                                    ? theme.t("SON AN", "REPLAY")
+                                    : theme.t("KAYIT", "RECORDING")) + " · " + modelData.sizeLabel
                                 color: theme.textSecondary
                                 font.family: theme.fontMono
                                 font.pixelSize: 9
@@ -946,4 +946,3 @@ Rectangle {
         }
     }
 }
-

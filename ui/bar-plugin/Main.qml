@@ -59,10 +59,16 @@ Item {
         try {
             var d = JSON.parse(s)
             if (!d || typeof d !== "object") return
-            if (typeof d.status === "string") root.status = d.status
-            if (typeof d.elapsed_ms === "number") root.elapsedMs = d.elapsed_ms
-            root.replayRunning = d.replay_running === true
-            if (typeof d.replay_buffer_seconds === "number") root.replayBufferSeconds = d.replay_buffer_seconds
+            var st = (typeof d.state === "object" && d.state !== null) ? d.state : d
+            var rawStatus = typeof st.status === "string" ? st.status : "idle"
+            if (rawStatus === "idle" || rawStatus === "recording" || rawStatus === "paused" || rawStatus === "saving") {
+                root.status = rawStatus
+            } else {
+                root.status = "idle"
+            }
+            if (typeof st.elapsed_ms === "number") root.elapsedMs = st.elapsed_ms
+            root.replayRunning = st.replay_running === true
+            if (typeof st.replay_buffer_seconds === "number") root.replayBufferSeconds = st.replay_buffer_seconds
         } catch (e) {}
     }
 
