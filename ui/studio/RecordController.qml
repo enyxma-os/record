@@ -50,6 +50,7 @@ Item {
     property int countdownValue: 0
     property string _pendingRegion: ""
     property bool _configLoaded: false
+    property string copiedPath: ""
 
     function open() {
         root.isOpen = true
@@ -248,20 +249,26 @@ Item {
         Quickshell.execDetached(["xdg-open", path])
     }
 
-    function copyPathToClipboard(path) {
+    function copyFile(path) {
         if (!path) return
-        Quickshell.execDetached(["wl-copy", "--", path])
+        Quickshell.execDetached(["enyxma-record", "copy", path])
+        root.copiedPath = path
+        copiedResetTimer.restart()
+    }
+
+    function deleteHistoryItem(path) {
+        if (!path || deleteProc.running) return
+        deleteProc.command = ["enyxma-record", "delete", path]
+        deleteProc.running = true
+    }
+
+    function clearError() {
+        root.lastError = ""
+        Quickshell.execDetached(["enyxma-record", "clear-error"])
     }
 
     function openFolder() {
-        var dir = root.recordingsDir
-        if (!dir || dir.length === 0) {
-            var vid = Quickshell.env("XDG_VIDEOS_DIR") || ((Quickshell.env("HOME") || "") + "/Videos")
-            dir = vid + "/Recordings"
-        }
-        openFolderMkdirProc.targetDir = dir
-        openFolderMkdirProc.command = ["mkdir", "-p", dir]
-        openFolderMkdirProc.running = true
+        Quickshell.execDetached(["enyxma-record", "open-dir"])
     }
 
     function _handleWatchLine(line) {
@@ -452,15 +459,17 @@ Item {
         onTriggered: root.dispatchStart()
     }
 
+    Timer {
+        id: copiedResetTimer
+        interval: 1600
+        repeat: false
+        onTriggered: root.copiedPath = ""
+    }
+
     Process {
-        id: openFolderMkdirProc
+        id: deleteProc
         running: false
-        property string targetDir: ""
-        onExited: (code) => {
-            if (code === 0 && targetDir.length > 0) {
-                Quickshell.execDetached(["xdg-open", targetDir])
-            }
-        }
+        onExited: root.refreshHistory()
     }
 }
 

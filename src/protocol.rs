@@ -205,6 +205,8 @@ pub enum Request {
     ReplaySave,
     Devices,
     History { limit: Option<usize> },
+    DeleteHistory { path: String },
+    ClearError,
     OnSaved { path: String, kind: String },
     Subscribe,
 }

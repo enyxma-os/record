@@ -7,8 +7,10 @@ Rectangle {
     required property var theme
     required property var ctrl
 
-    implicitWidth: 420
-    implicitHeight: Math.min(640, mainCol.implicitHeight + 28)
+    readonly property int contentWantedHeight: headerRow.implicitHeight + scrollCol.implicitHeight + footerBox.implicitHeight + 52
+
+    implicitWidth: 424
+    implicitHeight: Math.min(620, contentWantedHeight)
     radius: theme.radiusPanel
     color: theme.bgPanel
     border.width: 1
@@ -140,18 +142,16 @@ Rectangle {
     }
 
     ColumnLayout {
-        id: mainCol
         anchors {
-            top: parent.top
-            left: parent.left
-            right: parent.right
+            fill: parent
             margins: 14
             topMargin: theme.isGotham ? 16 : 14
         }
-        spacing: 12
+        spacing: 10
 
-        // ── Header ───────────────────────────────────────────────────
+        // ── Pinned Header ────────────────────────────────────────────
         RowLayout {
+            id: headerRow
             Layout.fillWidth: true
             spacing: 8
 
@@ -197,430 +197,824 @@ Rectangle {
             }
         }
 
-        // ── Active Recording Banner ──────────────────────────────────
-        Rectangle {
-            visible: ctrl.status === "recording" || ctrl.status === "paused" || ctrl.status === "saving"
+        // ── Scrollable Middle Body ───────────────────────────────────
+        Flickable {
+            id: bodyFlick
             Layout.fillWidth: true
-            implicitHeight: activeCol.implicitHeight + 20
-            radius: theme.radiusCard
-            color: theme.surface1
-            border.width: 1
-            border.color: ctrl.status === "paused" ? theme.accent : theme.danger
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: scrollCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
 
             ColumnLayout {
-                id: activeCol
-                anchors { fill: parent; margins: 10 }
-                spacing: 10
+                id: scrollCol
+                width: bodyFlick.width
+                spacing: 11
 
+                // ── Active Recording Banner ──────────────────────────
+                Rectangle {
+                    visible: ctrl.status === "recording" || ctrl.status === "paused" || ctrl.status === "saving"
+                    Layout.fillWidth: true
+                    implicitHeight: activeCol.implicitHeight + 20
+                    radius: theme.radiusCard
+                    color: theme.surface1
+                    border.width: 1
+                    border.color: ctrl.status === "paused" ? theme.accent : theme.danger
+
+                    ColumnLayout {
+                        id: activeCol
+                        anchors { fill: parent; margins: 10 }
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    text: ctrl.status === "paused"
+                                        ? theme.t("DURAKLATILDI", "PAUSED")
+                                        : (ctrl.status === "saving"
+                                            ? theme.t("KAYDEDİLİYOR...", "SAVING...")
+                                            : theme.t("KAYIT DEVAM EDİYOR", "RECORDING"))
+                                    color: ctrl.status === "paused" ? theme.accent : theme.danger
+                                    font.family: theme.fontMono
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    text: (ctrl.targetLabel.length > 0 ? ctrl.targetLabel : theme.t("Tam Ekran", "Screen")) + " · " + ctrl.activeFps + " fps"
+                                    color: theme.textSecondary
+                                    font.family: theme.fontMono
+                                    font.pixelSize: 11
+                                }
+                            }
+
+                            Text {
+                                text: ctrl.formatDuration(ctrl.elapsedMs)
+                                color: theme.textPrimary
+                                font.family: theme.fontMono
+                                font.pixelSize: 22
+                                font.bold: true
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 36
+                                radius: theme.radiusBtn
+                                color: stopMa.containsMouse ? theme.danger : theme.surface2
+                                border.width: 1
+                                border.color: theme.danger
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "■  " + theme.t("Bitir & Kaydet", "Stop & Save")
+                                    color: stopMa.containsMouse ? theme.dangerFg : theme.textPrimary
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+
+                                MouseArea {
+                                    id: stopMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.stopRecording()
+                                }
+                            }
+
+                            Rectangle {
+                                implicitWidth: 108
+                                implicitHeight: 36
+                                radius: theme.radiusBtn
+                                color: pauseMa.containsMouse ? theme.accent : theme.surface2
+                                border.width: 1
+                                border.color: theme.accent
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: ctrl.status === "paused"
+                                        ? "▶  " + theme.t("Devam", "Resume")
+                                        : "⏸  " + theme.t("Duraklat", "Pause")
+                                    color: pauseMa.containsMouse ? theme.accentFg : theme.textPrimary
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+
+                                MouseArea {
+                                    id: pauseMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.togglePause()
+                                }
+                            }
+
+                            Rectangle {
+                                implicitWidth: 82
+                                implicitHeight: 36
+                                radius: theme.radiusBtn
+                                color: discMa.containsMouse ? theme.danger : theme.surface2
+                                border.width: 1
+                                border.color: theme.borderSubtle
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✕  " + theme.t("İptal Et", "Discard")
+                                    color: discMa.containsMouse ? theme.dangerFg : theme.textSecondary
+                                    font.family: theme.fontBody
+                                    font.pixelSize: 11
+                                }
+
+                                MouseArea {
+                                    id: discMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.discardRecording()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Dismissible Error Banner ─────────────────────────
+                Rectangle {
+                    visible: ctrl.lastError.length > 0 && ctrl.status === "idle"
+                    Layout.fillWidth: true
+                    implicitHeight: errRow.implicitHeight + 14
+                    radius: theme.radiusBtn
+                    color: theme.surface1
+                    border.width: 1
+                    border.color: theme.danger
+
+                    RowLayout {
+                        id: errRow
+                        anchors { fill: parent; margins: 7 }
+                        spacing: 6
+
+                        Text {
+                            text: ctrl.lastError
+                            color: theme.danger
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            wrapMode: Text.WrapAnywhere
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle {
+                            implicitWidth: 20
+                            implicitHeight: 20
+                            radius: theme.radiusBtn
+                            color: errCloseMa.containsMouse ? theme.danger : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "✕"
+                                color: errCloseMa.containsMouse ? theme.dangerFg : theme.danger
+                                font.family: theme.fontMono
+                                font.pixelSize: 10
+                            }
+
+                            MouseArea {
+                                id: errCloseMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ctrl.clearError()
+                            }
+                        }
+                    }
+                }
+
+                // ── Tab Switcher ─────────────────────────────────────
                 RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    SegButton {
+                        label: theme.t("Kaydet", "Record")
+                        active: ctrl.activeTab === "capture"
+                        onClicked: ctrl.activeTab = "capture"
+                    }
+                    SegButton {
+                        label: theme.t("Son Anlar", "Replay") + (ctrl.replayRunning ? " ●" : "")
+                        active: ctrl.activeTab === "replay"
+                        onClicked: ctrl.activeTab = "replay"
+                    }
+                    SegButton {
+                        label: theme.t("Geçmiş", "History")
+                        active: ctrl.activeTab === "history"
+                        onClicked: {
+                            ctrl.activeTab = "history"
+                            ctrl.refreshHistory()
+                        }
+                    }
+                }
+
+                // ── TAB 1: RECORD ────────────────────────────────────
+                ColumnLayout {
+                    visible: ctrl.activeTab === "capture"
                     Layout.fillWidth: true
                     spacing: 10
 
-                    ColumnLayout {
+                    Text {
+                        text: theme.t("NE KAYDEDİLSİN", "WHAT TO RECORD")
+                        color: theme.textSecondary
+                        font.family: theme.fontMono
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    RowLayout {
                         Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            text: ctrl.status === "paused"
-                                ? theme.t("DURAKLATILDI", "PAUSED")
-                                : (ctrl.status === "saving"
-                                    ? theme.t("KAYDEDİLİYOR...", "SAVING...")
-                                    : theme.t("KAYIT DEVAM EDİYOR", "RECORDING"))
-                            color: ctrl.status === "paused" ? theme.accent : theme.danger
-                            font.family: theme.fontMono
-                            font.pixelSize: 11
-                            font.bold: true
+                        spacing: 6
+                        SegButton {
+                            label: theme.t("Tam Ekran", "Full Screen")
+                            active: ctrl.target === "screen"
+                            onClicked: ctrl.setPref(() => { ctrl.target = "screen" })
                         }
+                        SegButton {
+                            label: theme.t("Pencere", "Window")
+                            active: ctrl.target === "portal"
+                            onClicked: ctrl.setPref(() => { ctrl.target = "portal" })
+                        }
+                        SegButton {
+                            label: theme.t("Alan Seç", "Select Area")
+                            active: ctrl.target === "region"
+                            onClicked: ctrl.setPref(() => { ctrl.target = "region" })
+                        }
+                    }
+
+                    Rectangle {
+                        visible: ctrl.target === "portal"
+                        Layout.fillWidth: true
+                        implicitHeight: portalHintTxt.implicitHeight + 12
+                        radius: theme.radiusBtn
+                        color: theme.surface1
+                        border.width: 1
+                        border.color: theme.borderSubtle
 
                         Text {
-                            text: (ctrl.targetLabel.length > 0 ? ctrl.targetLabel : theme.t("Tam Ekran", "Screen")) + " · " + ctrl.activeFps + " fps"
+                            id: portalHintTxt
+                            anchors { fill: parent; margins: 6 }
+                            text: theme.t(
+                                "Başlatınca açılan seçim penceresinde 'Window' sekmesine tıklayıp kaydedilecek pencereyi seçin.",
+                                "In the picker that opens, switch to the 'Window' tab and select a window."
+                            )
                             color: theme.textSecondary
-                            font.family: theme.fontMono
-                            font.pixelSize: 11
+                            font.family: theme.fontBody
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    RowLayout {
+                        visible: ctrl.target === "screen" && ctrl.monitors.length > 1
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: ctrl.monitors
+                            delegate: SegButton {
+                                required property var modelData
+                                label: String(modelData.id || "")
+                                active: ctrl.selectedMonitor === String(modelData.id || "")
+                                onClicked: ctrl.selectedMonitor = String(modelData.id || "")
+                            }
                         }
                     }
 
                     Text {
-                        text: ctrl.formatDuration(ctrl.elapsedMs)
-                        color: theme.textPrimary
+                        text: theme.t("SES", "AUDIO")
+                        color: theme.textSecondary
                         font.family: theme.fontMono
-                        font.pixelSize: 22
+                        font.pixelSize: 10
                         font.bold: true
+                    }
+
+                    ToggleRow {
+                        title: theme.t("Bilgisayar Sesi", "System Audio")
+                        subtitle: theme.t("Oyun, video ve uygulama sesleri", "Games, videos, and app audio")
+                        checked: ctrl.desktopAudio
+                        onToggled: ctrl.setPref(() => { ctrl.desktopAudio = !ctrl.desktopAudio })
+                    }
+
+                    ToggleRow {
+                        title: theme.t("Mikrofon", "Microphone")
+                        subtitle: theme.t("Sesiniz otomatik gürültü azaltma ile kaydedilir", "Recorded with automatic noise reduction")
+                        checked: ctrl.micAudio
+                        onToggled: ctrl.setPref(() => { ctrl.micAudio = !ctrl.micAudio })
+                    }
+
+                    // Collapsible Advanced Settings
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        radius: theme.radiusBtn
+                        color: advMa.containsMouse ? theme.surface2 : "transparent"
+                        border.width: 1
+                        border.color: theme.borderSubtle
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+
+                            Text {
+                                text: (ctrl.showAdvanced ? "▾ " : "▸ ") + theme.t("Gelişmiş Ayarlar", "Advanced Settings")
+                                color: theme.textSecondary
+                                font.family: theme.fontBody
+                                font.pixelSize: 11
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+
+                            Text {
+                                text: ctrl.fps + " fps · " + ctrl.codec.toUpperCase()
+                                color: theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        MouseArea {
+                            id: advMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ctrl.showAdvanced = !ctrl.showAdvanced
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: ctrl.showAdvanced
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: theme.t("KARE HIZI VE BİÇİM", "FRAME RATE & FORMAT")
+                            color: theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: "30 FPS"
+                                active: ctrl.fps === 30
+                                onClicked: ctrl.setPref(() => { ctrl.fps = 30 })
+                            }
+                            SegButton {
+                                label: "60 FPS"
+                                active: ctrl.fps === 60
+                                onClicked: ctrl.setPref(() => { ctrl.fps = 60 })
+                            }
+                            SegButton {
+                                label: "120 FPS"
+                                active: ctrl.fps === 120
+                                onClicked: ctrl.setPref(() => { ctrl.fps = 120 })
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: "H.264"
+                                active: ctrl.codec === "h264"
+                                onClicked: ctrl.setPref(() => { ctrl.codec = "h264" })
+                            }
+                            SegButton {
+                                label: "HEVC"
+                                active: ctrl.codec === "hevc"
+                                onClicked: ctrl.setPref(() => { ctrl.codec = "hevc" })
+                            }
+                            SegButton {
+                                label: "AV1"
+                                active: ctrl.codec === "av1"
+                                onClicked: ctrl.setPref(() => { ctrl.codec = "av1" })
+                            }
+                        }
+
+                        Text {
+                            text: theme.t("KALİTE VE BAŞLATMA", "QUALITY & DELAY")
+                            color: theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: theme.t("Orta", "Medium")
+                                active: ctrl.quality === "medium"
+                                onClicked: ctrl.setPref(() => { ctrl.quality = "medium" })
+                            }
+                            SegButton {
+                                label: theme.t("Yüksek", "High")
+                                active: ctrl.quality === "high"
+                                onClicked: ctrl.setPref(() => { ctrl.quality = "high" })
+                            }
+                            SegButton {
+                                label: theme.t("Çok Yüksek", "Very High")
+                                active: ctrl.quality === "very_high"
+                                onClicked: ctrl.setPref(() => { ctrl.quality = "very_high" })
+                            }
+                            SegButton {
+                                label: "Ultra"
+                                active: ctrl.quality === "ultra"
+                                onClicked: ctrl.setPref(() => { ctrl.quality = "ultra" })
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: theme.t("Anında", "Instant")
+                                active: ctrl.countdownSecs === 0
+                                onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 0 })
+                            }
+                            SegButton {
+                                label: theme.t("3 sn Geri Sayım", "3s Countdown")
+                                active: ctrl.countdownSecs === 3
+                                onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 3 })
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            SegButton {
+                                label: (ctrl.cursor ? "✓ " : "") + theme.t("İmleci Göster", "Show Cursor")
+                                active: ctrl.cursor
+                                onClicked: ctrl.setPref(() => { ctrl.cursor = !ctrl.cursor })
+                            }
+                            SegButton {
+                                label: (ctrl.copyPath ? "✓ " : "") + theme.t("Yolu Kopyala", "Copy Path")
+                                active: ctrl.copyPath
+                                onClicked: ctrl.setPref(() => { ctrl.copyPath = !ctrl.copyPath })
+                            }
+                            SegButton {
+                                visible: ctrl.micAudio
+                                label: (ctrl.noiseSuppression ? "✓ " : "") + theme.t("Gürültü Azalt", "Denoise")
+                                active: ctrl.noiseSuppression
+                                onClicked: ctrl.setPref(() => { ctrl.noiseSuppression = !ctrl.noiseSuppression })
+                            }
+                        }
                     }
                 }
 
-                RowLayout {
+                // ── TAB 2: RECENT MOMENTS ────────────────────────────
+                ColumnLayout {
+                    visible: ctrl.activeTab === "replay"
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 10
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 36
-                        radius: theme.radiusBtn
-                        color: stopMa.containsMouse ? theme.danger : theme.surface2
+                        implicitHeight: repInfoCol.implicitHeight + 18
+                        radius: theme.radiusCard
+                        color: theme.surface1
                         border.width: 1
-                        border.color: theme.danger
+                        border.color: ctrl.replayRunning ? theme.accent : theme.borderSubtle
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "■  " + theme.t("Bitir & Kaydet", "Stop & Save")
-                            color: stopMa.containsMouse ? theme.dangerFg : theme.textPrimary
-                            font.family: theme.fontBody
-                            font.pixelSize: 12
-                            font.bold: true
+                        ColumnLayout {
+                            id: repInfoCol
+                            anchors { fill: parent; margins: 9 }
+                            spacing: 4
+
+                            Text {
+                                text: ctrl.replayRunning
+                                    ? theme.t("SON ANLAR AÇIK", "RECENT MOMENTS ACTIVE")
+                                    : theme.t("SON ANLARI YAKALA", "CAPTURE RECENT MOMENTS")
+                                color: ctrl.replayRunning ? theme.accent : theme.textPrimary
+                                font.family: theme.fontMono
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+
+                            Text {
+                                text: theme.t(
+                                    "Açık tuttuğunuzda son saniyeleri arka planda saklar; önemli bir anı kaçırdığınızda tek tıkla videoya çevirir.",
+                                    "Keeps recent moments ready in the background so you can save them to video with one click."
+                                )
+                                color: theme.textSecondary
+                                font.family: theme.fontBody
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: theme.t("SÜRE", "DURATION")
+                        color: theme.textSecondary
+                        font.family: theme.fontMono
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        SegButton {
+                            label: theme.t("30 sn", "30s")
+                            active: ctrl.replaySeconds === 30
+                            enabledBtn: !ctrl.replayRunning
+                            onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 30 })
+                        }
+                        SegButton {
+                            label: theme.t("60 sn", "60s")
+                            active: ctrl.replaySeconds === 60
+                            enabledBtn: !ctrl.replayRunning
+                            onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 60 })
+                        }
+                        SegButton {
+                            label: theme.t("120 sn", "120s")
+                            active: ctrl.replaySeconds === 120
+                            enabledBtn: !ctrl.replayRunning
+                            onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 120 })
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: theme.radiusBtn
+                            color: repToggleMa.containsMouse
+                                ? (ctrl.replayRunning ? theme.danger : Qt.lighter(theme.accent, 1.08))
+                                : (ctrl.replayRunning ? theme.surface2 : theme.accent)
+                            border.width: 1
+                            border.color: ctrl.replayRunning ? theme.danger : theme.accent
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: ctrl.replayRunning
+                                    ? "■  " + theme.t("Kapat", "Disable")
+                                    : "▶  " + theme.t("Aç", "Enable")
+                                color: ctrl.replayRunning
+                                    ? (repToggleMa.containsMouse ? theme.dangerFg : theme.textPrimary)
+                                    : theme.accentFg
+                                font.family: theme.fontBody
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+
+                            MouseArea {
+                                id: repToggleMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ctrl.toggleReplay()
+                            }
                         }
 
-                        MouseArea {
-                            id: stopMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ctrl.stopRecording()
+                        Rectangle {
+                            visible: ctrl.replayRunning
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: theme.radiusBtn
+                            color: repSaveMa.containsMouse ? Qt.lighter(theme.accent, 1.08) : theme.accent
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "★  " + theme.t("Son Anı Kaydet", "Save Moment")
+                                color: theme.accentFg
+                                font.family: theme.fontBody
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+
+                            MouseArea {
+                                id: repSaveMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ctrl.saveReplay()
+                            }
+                        }
+                    }
+                }
+
+                // ── TAB 3: HISTORY ───────────────────────────────────
+                ColumnLayout {
+                    visible: ctrl.activeTab === "history"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: theme.t("SON KAYITLAR", "RECENT RECORDINGS")
+                            color: theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle {
+                            implicitWidth: folderTxt.implicitWidth + 16
+                            implicitHeight: 24
+                            radius: theme.radiusBtn
+                            color: folderMa.containsMouse ? theme.surface2 : theme.surface1
+                            border.width: 1
+                            border.color: theme.borderSubtle
+
+                            Text {
+                                id: folderTxt
+                                anchors.centerIn: parent
+                                text: theme.t("Klasörü Aç", "Open Folder")
+                                color: theme.accent
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+
+                            MouseArea {
+                                id: folderMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ctrl.openFolder()
+                            }
                         }
                     }
 
                     Rectangle {
-                        implicitWidth: 108
-                        implicitHeight: 36
-                        radius: theme.radiusBtn
-                        color: pauseMa.containsMouse ? theme.accent : theme.surface2
-                        border.width: 1
-                        border.color: theme.accent
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: ctrl.status === "paused"
-                                ? "▶  " + theme.t("Devam", "Resume")
-                                : "⏸  " + theme.t("Duraklat", "Pause")
-                            color: pauseMa.containsMouse ? theme.accentFg : theme.textPrimary
-                            font.family: theme.fontBody
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-
-                        MouseArea {
-                            id: pauseMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ctrl.togglePause()
-                        }
-                    }
-
-                    Rectangle {
-                        implicitWidth: 82
-                        implicitHeight: 36
-                        radius: theme.radiusBtn
-                        color: discMa.containsMouse ? theme.danger : theme.surface2
+                        visible: ctrl.historyItems.length === 0
+                        Layout.fillWidth: true
+                        implicitHeight: 72
+                        radius: theme.radiusCard
+                        color: theme.surface1
                         border.width: 1
                         border.color: theme.borderSubtle
 
                         Text {
                             anchors.centerIn: parent
-                            text: "✕  " + theme.t("İptal Et", "Discard")
-                            color: discMa.containsMouse ? theme.dangerFg : theme.textSecondary
+                            text: theme.t("Henüz kayıt geçmişi yok.", "No recordings yet.")
+                            color: theme.textSecondary
                             font.family: theme.fontBody
-                            font.pixelSize: 11
-                        }
-
-                        MouseArea {
-                            id: discMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ctrl.discardRecording()
+                            font.pixelSize: 12
                         }
                     }
-                }
-            }
-        }
 
-        // ── Error Banner ─────────────────────────────────────────────
-        Rectangle {
-            visible: ctrl.lastError.length > 0 && ctrl.status === "idle"
-            Layout.fillWidth: true
-            implicitHeight: errTxt.implicitHeight + 14
-            radius: theme.radiusBtn
-            color: theme.surface1
-            border.width: 1
-            border.color: theme.danger
+                    Repeater {
+                        model: ctrl.historyItems
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool isCopied: ctrl.copiedPath === modelData.path
+                            Layout.fillWidth: true
+                            implicitHeight: 44
+                            radius: theme.radiusBtn
+                            color: theme.surface1
+                            border.width: 1
+                            border.color: isCopied ? theme.accent : theme.borderSubtle
 
-            Text {
-                id: errTxt
-                anchors { fill: parent; margins: 7 }
-                text: ctrl.lastError
-                color: theme.danger
-                font.family: theme.fontMono
-                font.pixelSize: 10
-                wrapMode: Text.WrapAnywhere
-            }
-        }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 8
+                                spacing: 6
 
-        // ── Tab Switcher ─────────────────────────────────────────────
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
 
-            SegButton {
-                label: theme.t("Kaydet", "Record")
-                active: ctrl.activeTab === "capture"
-                onClicked: ctrl.activeTab = "capture"
-            }
-            SegButton {
-                label: theme.t("Son Anlar", "Replay") + (ctrl.replayRunning ? " ●" : "")
-                active: ctrl.activeTab === "replay"
-                onClicked: ctrl.activeTab = "replay"
-            }
-            SegButton {
-                label: theme.t("Geçmiş", "History")
-                active: ctrl.activeTab === "history"
-                onClicked: {
-                    ctrl.activeTab = "history"
-                    ctrl.refreshHistory()
-                }
-            }
-        }
+                                    Text {
+                                        text: modelData.name
+                                        color: theme.textPrimary
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 11
+                                        elide: Text.ElideMiddle
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        text: (modelData.kind === "replay"
+                                            ? theme.t("SON AN", "REPLAY")
+                                            : theme.t("KAYIT", "RECORDING")) + " · " + modelData.sizeLabel
+                                        color: theme.textSecondary
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 9
+                                    }
+                                }
 
-        // ── TAB 1: RECORD ────────────────────────────────────────────
-        ColumnLayout {
-            visible: ctrl.activeTab === "capture"
-            Layout.fillWidth: true
-            spacing: 10
+                                Rectangle {
+                                    implicitWidth: 42
+                                    implicitHeight: 26
+                                    radius: theme.radiusBtn
+                                    color: playMa.containsMouse ? theme.accent : theme.surface2
+                                    border.width: 1
+                                    border.color: theme.borderSubtle
 
-            Text {
-                text: theme.t("NE KAYDEDİLSİN", "WHAT TO RECORD")
-                color: theme.textSecondary
-                font.family: theme.fontMono
-                font.pixelSize: 10
-                font.bold: true
-            }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: theme.t("Aç", "Play")
+                                        color: playMa.containsMouse ? theme.accentFg : theme.textPrimary
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: theme.t("Tam Ekran", "Full Screen")
-                    active: ctrl.target === "screen"
-                    onClicked: ctrl.setPref(() => { ctrl.target = "screen" })
-                }
-                SegButton {
-                    label: theme.t("Pencere", "Window")
-                    active: ctrl.target === "portal"
-                    onClicked: ctrl.setPref(() => { ctrl.target = "portal" })
-                }
-                SegButton {
-                    label: theme.t("Alan Seç", "Select Area")
-                    active: ctrl.target === "region"
-                    onClicked: ctrl.setPref(() => { ctrl.target = "region" })
-                }
-            }
+                                    MouseArea {
+                                        id: playMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ctrl.openFile(modelData.path)
+                                    }
+                                }
 
-            RowLayout {
-                visible: ctrl.target === "screen" && ctrl.monitors.length > 1
-                Layout.fillWidth: true
-                spacing: 6
+                                Rectangle {
+                                    implicitWidth: 64
+                                    implicitHeight: 26
+                                    radius: theme.radiusBtn
+                                    color: isCopied ? theme.accent : (cpMa.containsMouse ? theme.accent : theme.surface2)
+                                    border.width: 1
+                                    border.color: isCopied ? theme.accent : theme.borderSubtle
 
-                Repeater {
-                    model: ctrl.monitors
-                    delegate: SegButton {
-                        required property var modelData
-                        label: String(modelData.id || "")
-                        active: ctrl.selectedMonitor === String(modelData.id || "")
-                        onClicked: ctrl.selectedMonitor = String(modelData.id || "")
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: isCopied ? ("✓ " + theme.t("Tamam", "Done")) : theme.t("Kopyala", "Copy")
+                                        color: (isCopied || cpMa.containsMouse) ? theme.accentFg : theme.textPrimary
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 10
+                                    }
+
+                                    MouseArea {
+                                        id: cpMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ctrl.copyFile(modelData.path)
+                                    }
+                                }
+
+                                Rectangle {
+                                    implicitWidth: 26
+                                    implicitHeight: 26
+                                    radius: theme.radiusBtn
+                                    color: delMa.containsMouse ? theme.danger : theme.surface2
+                                    border.width: 1
+                                    border.color: theme.borderSubtle
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "✕"
+                                        color: delMa.containsMouse ? theme.dangerFg : theme.textSecondary
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 10
+                                    }
+
+                                    MouseArea {
+                                        id: delMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ctrl.deleteHistoryItem(modelData.path)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
 
-            Text {
-                text: theme.t("SES", "AUDIO")
-                color: theme.textSecondary
-                font.family: theme.fontMono
-                font.pixelSize: 10
-                font.bold: true
-            }
+        // ── Pinned Primary Start CTA (Never Clipped) ─────────────────
+        Item {
+            id: footerBox
+            visible: ctrl.activeTab === "capture" && ctrl.status === "idle"
+            Layout.fillWidth: true
+            implicitHeight: visible ? 44 : 0
 
-            ToggleRow {
-                title: theme.t("Bilgisayar Sesi", "System Audio")
-                subtitle: theme.t("Oyun, video ve uygulama sesleri", "Games, videos, and app audio")
-                checked: ctrl.desktopAudio
-                onToggled: ctrl.setPref(() => { ctrl.desktopAudio = !ctrl.desktopAudio })
-            }
-
-            ToggleRow {
-                title: theme.t("Mikrofon", "Microphone")
-                subtitle: theme.t("Sesiniz otomatik gürültü azaltma ile kaydedilir", "Recorded with automatic noise reduction")
-                checked: ctrl.micAudio
-                onToggled: ctrl.setPref(() => { ctrl.micAudio = !ctrl.micAudio })
-            }
-
-            // Collapsible Advanced Settings
             Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 32
-                radius: theme.radiusBtn
-                color: advMa.containsMouse ? theme.surface2 : "transparent"
-                border.width: 1
-                border.color: theme.borderSubtle
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-
-                    Text {
-                        text: (ctrl.showAdvanced ? "▾ " : "▸ ") + theme.t("Gelişmiş Ayarlar", "Advanced Settings")
-                        color: theme.textSecondary
-                        font.family: theme.fontBody
-                        font.pixelSize: 11
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-
-                    Text {
-                        text: ctrl.fps + " fps · " + ctrl.codec.toUpperCase()
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: 10
-                    }
-                }
-
-                MouseArea {
-                    id: advMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ctrl.showAdvanced = !ctrl.showAdvanced
-                }
-            }
-
-            ColumnLayout {
-                visible: ctrl.showAdvanced
-                Layout.fillWidth: true
-                spacing: 8
-
-                Text {
-                    text: theme.t("KARE HIZI VE BİÇİM", "FRAME RATE & FORMAT")
-                    color: theme.textSecondary
-                    font.family: theme.fontMono
-                    font.pixelSize: 10
-                    font.bold: true
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SegButton {
-                        label: "30 FPS"
-                        active: ctrl.fps === 30
-                        onClicked: ctrl.setPref(() => { ctrl.fps = 30 })
-                    }
-                    SegButton {
-                        label: "60 FPS"
-                        active: ctrl.fps === 60
-                        onClicked: ctrl.setPref(() => { ctrl.fps = 60 })
-                    }
-                    SegButton {
-                        label: "120 FPS"
-                        active: ctrl.fps === 120
-                        onClicked: ctrl.setPref(() => { ctrl.fps = 120 })
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SegButton {
-                        label: "H.264"
-                        active: ctrl.codec === "h264"
-                        onClicked: ctrl.setPref(() => { ctrl.codec = "h264" })
-                    }
-                    SegButton {
-                        label: "HEVC"
-                        active: ctrl.codec === "hevc"
-                        onClicked: ctrl.setPref(() => { ctrl.codec = "hevc" })
-                    }
-                    SegButton {
-                        label: "AV1"
-                        active: ctrl.codec === "av1"
-                        onClicked: ctrl.setPref(() => { ctrl.codec = "av1" })
-                    }
-                }
-
-                Text {
-                    text: theme.t("KALİTE VE BAŞLATMA", "QUALITY & DELAY")
-                    color: theme.textSecondary
-                    font.family: theme.fontMono
-                    font.pixelSize: 10
-                    font.bold: true
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SegButton {
-                        label: theme.t("Orta", "Medium")
-                        active: ctrl.quality === "medium"
-                        onClicked: ctrl.setPref(() => { ctrl.quality = "medium" })
-                    }
-                    SegButton {
-                        label: theme.t("Yüksek", "High")
-                        active: ctrl.quality === "high"
-                        onClicked: ctrl.setPref(() => { ctrl.quality = "high" })
-                    }
-                    SegButton {
-                        label: theme.t("Çok Yüksek", "Very High")
-                        active: ctrl.quality === "very_high"
-                        onClicked: ctrl.setPref(() => { ctrl.quality = "very_high" })
-                    }
-                    SegButton {
-                        label: "Ultra"
-                        active: ctrl.quality === "ultra"
-                        onClicked: ctrl.setPref(() => { ctrl.quality = "ultra" })
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SegButton {
-                        label: theme.t("Anında", "Instant")
-                        active: ctrl.countdownSecs === 0
-                        onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 0 })
-                    }
-                    SegButton {
-                        label: theme.t("3 sn Geri Sayım", "3s Countdown")
-                        active: ctrl.countdownSecs === 3
-                        onClicked: ctrl.setPref(() => { ctrl.countdownSecs = 3 })
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    SegButton {
-                        label: (ctrl.cursor ? "✓ " : "") + theme.t("İmleci Göster", "Show Cursor")
-                        active: ctrl.cursor
-                        onClicked: ctrl.setPref(() => { ctrl.cursor = !ctrl.cursor })
-                    }
-                    SegButton {
-                        label: (ctrl.copyPath ? "✓ " : "") + theme.t("Yolu Kopyala", "Copy Path")
-                        active: ctrl.copyPath
-                        onClicked: ctrl.setPref(() => { ctrl.copyPath = !ctrl.copyPath })
-                    }
-                    SegButton {
-                        visible: ctrl.micAudio
-                        label: (ctrl.noiseSuppression ? "✓ " : "") + theme.t("Gürültü Azalt", "Denoise")
-                        active: ctrl.noiseSuppression
-                        onClicked: ctrl.setPref(() => { ctrl.noiseSuppression = !ctrl.noiseSuppression })
-                    }
-                }
-            }
-
-            // Primary Start CTA
-            Rectangle {
-                visible: ctrl.status === "idle"
-                Layout.fillWidth: true
-                implicitHeight: 44
+                anchors.fill: parent
                 radius: theme.radiusBtn
                 color: startMa.containsMouse ? Qt.lighter(theme.accent, 1.08) : theme.accent
 
@@ -641,306 +1035,6 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ctrl.requestStart()
-                }
-            }
-        }
-
-        // ── TAB 2: RECENT MOMENTS ────────────────────────────────────
-        ColumnLayout {
-            visible: ctrl.activeTab === "replay"
-            Layout.fillWidth: true
-            spacing: 10
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: repInfoCol.implicitHeight + 18
-                radius: theme.radiusCard
-                color: theme.surface1
-                border.width: 1
-                border.color: ctrl.replayRunning ? theme.accent : theme.borderSubtle
-
-                ColumnLayout {
-                    id: repInfoCol
-                    anchors { fill: parent; margins: 9 }
-                    spacing: 4
-
-                    Text {
-                        text: ctrl.replayRunning
-                            ? theme.t("SON ANLAR AÇIK", "RECENT MOMENTS ACTIVE")
-                            : theme.t("SON ANLARI YAKALA", "CAPTURE RECENT MOMENTS")
-                        color: ctrl.replayRunning ? theme.accent : theme.textPrimary
-                        font.family: theme.fontMono
-                        font.pixelSize: 11
-                        font.bold: true
-                    }
-
-                    Text {
-                        text: theme.t(
-                            "Açık tuttuğunuzda son saniyeleri arka planda saklar; önemli bir anı kaçırdığınızda tek tıkla videoya çevirir.",
-                            "Keeps recent moments ready in the background so you can save them to video with one click."
-                        )
-                        color: theme.textSecondary
-                        font.family: theme.fontBody
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                }
-            }
-
-            Text {
-                text: theme.t("SÜRE", "DURATION")
-                color: theme.textSecondary
-                font.family: theme.fontMono
-                font.pixelSize: 10
-                font.bold: true
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                SegButton {
-                    label: theme.t("30 sn", "30s")
-                    active: ctrl.replaySeconds === 30
-                    enabledBtn: !ctrl.replayRunning
-                    onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 30 })
-                }
-                SegButton {
-                    label: theme.t("60 sn", "60s")
-                    active: ctrl.replaySeconds === 60
-                    enabledBtn: !ctrl.replayRunning
-                    onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 60 })
-                }
-                SegButton {
-                    label: theme.t("120 sn", "120s")
-                    active: ctrl.replaySeconds === 120
-                    enabledBtn: !ctrl.replayRunning
-                    onClicked: ctrl.setPref(() => { ctrl.replaySeconds = 120 })
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 40
-                    radius: theme.radiusBtn
-                    color: repToggleMa.containsMouse
-                        ? (ctrl.replayRunning ? theme.danger : Qt.lighter(theme.accent, 1.08))
-                        : (ctrl.replayRunning ? theme.surface2 : theme.accent)
-                    border.width: 1
-                    border.color: ctrl.replayRunning ? theme.danger : theme.accent
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: ctrl.replayRunning
-                            ? "■  " + theme.t("Kapat", "Disable")
-                            : "▶  " + theme.t("Aç", "Enable")
-                        color: ctrl.replayRunning
-                            ? (repToggleMa.containsMouse ? theme.dangerFg : theme.textPrimary)
-                            : theme.accentFg
-                        font.family: theme.fontBody
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-
-                    MouseArea {
-                        id: repToggleMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ctrl.toggleReplay()
-                    }
-                }
-
-                Rectangle {
-                    visible: ctrl.replayRunning
-                    Layout.fillWidth: true
-                    implicitHeight: 40
-                    radius: theme.radiusBtn
-                    color: repSaveMa.containsMouse ? Qt.lighter(theme.accent, 1.08) : theme.accent
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "★  " + theme.t("Son Anı Kaydet", "Save Moment")
-                        color: theme.accentFg
-                        font.family: theme.fontBody
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-
-                    MouseArea {
-                        id: repSaveMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ctrl.saveReplay()
-                    }
-                }
-            }
-        }
-
-        // ── TAB 3: HISTORY ───────────────────────────────────────────
-        ColumnLayout {
-            visible: ctrl.activeTab === "history"
-            Layout.fillWidth: true
-            spacing: 8
-
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    text: theme.t("SON KAYITLAR", "RECENT RECORDINGS")
-                    color: theme.textSecondary
-                    font.family: theme.fontMono
-                    font.pixelSize: 10
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
-
-                Rectangle {
-                    implicitWidth: folderTxt.implicitWidth + 16
-                    implicitHeight: 24
-                    radius: theme.radiusBtn
-                    color: folderMa.containsMouse ? theme.surface2 : theme.surface1
-                    border.width: 1
-                    border.color: theme.borderSubtle
-
-                    Text {
-                        id: folderTxt
-                        anchors.centerIn: parent
-                        text: theme.t("Klasörü Aç", "Open Folder")
-                        color: theme.accent
-                        font.family: theme.fontBody
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-
-                    MouseArea {
-                        id: folderMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ctrl.openFolder()
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: ctrl.historyItems.length === 0
-                Layout.fillWidth: true
-                implicitHeight: 72
-                radius: theme.radiusCard
-                color: theme.surface1
-                border.width: 1
-                border.color: theme.borderSubtle
-
-                Text {
-                    anchors.centerIn: parent
-                    text: theme.t("Henüz kayıt geçmişi yok.", "No recordings yet.")
-                    color: theme.textSecondary
-                    font.family: theme.fontBody
-                    font.pixelSize: 12
-                }
-            }
-
-            ListView {
-                visible: ctrl.historyItems.length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(280, ctrl.historyItems.length * 48)
-                clip: true
-                spacing: 6
-                model: ctrl.historyItems
-
-                delegate: Rectangle {
-                    required property var modelData
-                    width: ListView.view.width
-                    height: 42
-                    radius: theme.radiusBtn
-                    color: theme.surface1
-                    border.width: 1
-                    border.color: theme.borderSubtle
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 8
-                        spacing: 8
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                text: modelData.name
-                                color: theme.textPrimary
-                                font.family: theme.fontMono
-                                font.pixelSize: 11
-                                elide: Text.ElideMiddle
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                text: (modelData.kind === "replay"
-                                    ? theme.t("SON AN", "REPLAY")
-                                    : theme.t("KAYIT", "RECORDING")) + " · " + modelData.sizeLabel
-                                color: theme.textSecondary
-                                font.family: theme.fontMono
-                                font.pixelSize: 9
-                            }
-                        }
-
-                        Rectangle {
-                            implicitWidth: 52
-                            implicitHeight: 26
-                            radius: theme.radiusBtn
-                            color: playMa.containsMouse ? theme.accent : theme.surface2
-                            border.width: 1
-                            border.color: theme.borderSubtle
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: theme.t("Aç", "Play")
-                                color: playMa.containsMouse ? theme.accentFg : theme.textPrimary
-                                font.family: theme.fontBody
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
-
-                            MouseArea {
-                                id: playMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ctrl.openFile(modelData.path)
-                            }
-                        }
-
-                        Rectangle {
-                            implicitWidth: 56
-                            implicitHeight: 26
-                            radius: theme.radiusBtn
-                            color: cpMa.containsMouse ? theme.accent : theme.surface2
-                            border.width: 1
-                            border.color: theme.borderSubtle
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: theme.t("Kopyala", "Copy")
-                                color: cpMa.containsMouse ? theme.accentFg : theme.textPrimary
-                                font.family: theme.fontBody
-                                font.pixelSize: 10
-                            }
-
-                            MouseArea {
-                                id: cpMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ctrl.copyPathToClipboard(modelData.path)
-                            }
-                        }
-                    }
                 }
             }
         }

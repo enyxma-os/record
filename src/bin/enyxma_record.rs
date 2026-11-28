@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
-use enyxma_record::config::{load_user_config, socket_path};
+use enyxma_record::config::{config_dir, load_user_config, recordings_dir, socket_path};
 use enyxma_record::protocol::{
     CaptureTarget, QualityPreset, ReplayOptions, Request, Response, StartOptions, VideoCodec,
 };
@@ -133,6 +133,14 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    Delete {
+        path: String,
+    },
+    ClearError,
+    Copy {
+        path: String,
+    },
+    OpenDir,
     Watch,
 }
 
@@ -254,6 +262,10 @@ fn main() {
         },
         Commands::Devices { json } => handle_single(Request::Devices, json),
         Commands::History { limit, json } => handle_single(Request::History { limit }, json),
+        Commands::Delete { path } => handle_single(Request::DeleteHistory { path }, false),
+        Commands::ClearError => handle_single(Request::ClearError, false),
+        Commands::Copy { path } => handle_copy_file(&path),
+        Commands::OpenDir => handle_open_dir(),
         Commands::Watch => watch_stream(),
     }
 }
@@ -535,4 +547,123 @@ fn handle_panel(action: PanelAction) {
         eprintln!("enyxma-record: failed to launch Studio UI");
         std::process::exit(1);
     }
+}
+
+fn find_in_path(bin: &str) -> Option<std::path::PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        let candidate = dir.join(bin);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn read_enyxma_setting(key: &str) -> Option<String> {
+    let raw = std::fs::read_to_string(config_dir().join("settings.json")).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    val.get(key)
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn handle_open_dir() {
+    let dir = recordings_dir(&load_user_config());
+    let _ = std::fs::create_dir_all(&dir);
+    let dir_str = dir.to_string_lossy().to_string();
+
+    if let Ok(env_fm) = std::env::var("FILEMANAGER") {
+        let trimmed = env_fm.trim();
+        if !trimmed.is_empty() && find_in_path(trimmed).is_some() {
+            let _ = Command::new(trimmed)
+                .arg(&dir_str)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            return;
+        }
+    }
+
+    if let Some(pref_fm) = read_enyxma_setting("defaultFileManager") {
+        if pref_fm == "yazi" && find_in_path("yazi").is_some() {
+            let term = read_enyxma_setting("defaultTerminal")
+                .filter(|t| find_in_path(t).is_some())
+                .or_else(|| {
+                    ["kitty", "foot", "alacritty", "wezterm", "konsole"]
+                        .into_iter()
+                        .find(|t| find_in_path(t).is_some())
+                        .map(str::to_string)
+                });
+            if let Some(t) = term {
+                let _ = Command::new(t)
+                    .args(["-e", "yazi", &dir_str])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn();
+                return;
+            }
+        } else if find_in_path(&pref_fm).is_some() {
+            let _ = Command::new(pref_fm)
+                .arg(&dir_str)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            return;
+        }
+    }
+
+    for gui_fm in ["dolphin", "nautilus", "thunar", "nemo", "pcmanfm", "caja"] {
+        if find_in_path(gui_fm).is_some() {
+            let _ = Command::new(gui_fm)
+                .arg(&dir_str)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            return;
+        }
+    }
+
+    let _ = Command::new("xdg-open")
+        .arg(&dir_str)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+fn percent_encode_uri_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len() + 8);
+    for b in path.bytes() {
+        let safe = b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b'~');
+        if safe {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn handle_copy_file(path: &str) {
+    let uri = format!("file://{}\r\n", percent_encode_uri_path(path));
+    let Ok(mut child) = Command::new("wl-copy")
+        .args(["--type", "text/uri-list"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        eprintln!("enyxma-record: failed to run wl-copy");
+        std::process::exit(1);
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(uri.as_bytes());
+    }
+    let _ = child.wait();
 }

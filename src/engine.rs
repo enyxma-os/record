@@ -324,34 +324,44 @@ impl RecordEngine {
                         let err_msg = match &wait_res {
                             Ok(out) => {
                                 let raw_err = String::from_utf8_lossy(&out.stderr);
-                                let cleaned: Vec<&str> = raw_err
-                                    .lines()
-                                    .map(str::trim)
-                                    .filter(|l| {
-                                        !l.is_empty()
-                                            && !l.starts_with("gsr info:")
-                                            && !l.starts_with("kms server info:")
-                                            && !l.starts_with(
-                                                "gsr warning: failed to connect to the X server",
-                                            )
-                                    })
-                                    .collect();
-                                if cleaned.is_empty() {
-                                    format!("gpu-screen-recorder exited with {}", out.status)
+                                if is_portal_user_cancel(&raw_err) {
+                                    String::new()
                                 } else {
-                                    cleaned.join(" | ")
+                                    let cleaned: Vec<&str> = raw_err
+                                        .lines()
+                                        .map(str::trim)
+                                        .filter(|l| {
+                                            !l.is_empty()
+                                                && !l.starts_with("gsr info:")
+                                                && !l.starts_with("kms server info:")
+                                                && !l.starts_with(
+                                                    "gsr warning: failed to connect to the X server",
+                                                )
+                                        })
+                                        .collect();
+                                    if cleaned.is_empty() {
+                                        format!("gpu-screen-recorder exited with {}", out.status)
+                                    } else {
+                                        cleaned.join(" | ")
+                                    }
                                 }
                             }
                             Err(e) => format!("Wait error: {e}"),
                         };
-                        guard.last_error = Some(err_msg.clone());
                         guard.status = RecordingStatus::Idle;
-                        notify_title = Some(if en {
-                            "Recording Failed"
+                        if err_msg.is_empty() {
+                            guard.last_error = None;
+                            notify_title = None;
+                            notify_body = None;
                         } else {
-                            "Kayıt Başarısız"
-                        });
-                        notify_body = Some(err_msg);
+                            guard.last_error = Some(err_msg.clone());
+                            notify_title = Some(if en {
+                                "Recording Failed"
+                            } else {
+                                "Kayıt Başarısız"
+                            });
+                            notify_body = Some(err_msg);
+                        }
                     }
                 }
                 let _ = engine.tx.send(snapshot_from_inner(&guard));
@@ -655,6 +665,52 @@ impl RecordEngine {
         }
     }
 
+    pub async fn delete_history(&self, target_path: &str) -> Response {
+        let mut items = load_history(50);
+        let before_len = items.len();
+        items.retain(|e| e.path != target_path);
+        if items.len() == before_len {
+            return Response::Error {
+                message: "Recording not found in history".into(),
+            };
+        }
+        let _ = fs::remove_file(target_path);
+        save_history(&items);
+
+        let state = {
+            let mut guard = self.inner.lock().await;
+            if guard.last_saved_path.as_deref() == Some(target_path) {
+                guard.last_saved_path = items.first().map(|e| e.path.clone());
+            }
+            let snap = snapshot_from_inner(&guard);
+            let _ = self.tx.send(snap.clone());
+            snap
+        };
+
+        Response::Ok {
+            state: Box::new(state),
+            devices: None,
+            history: Some(items),
+            message: Some("Recording deleted".into()),
+        }
+    }
+
+    pub async fn clear_error(&self) -> Response {
+        let state = {
+            let mut guard = self.inner.lock().await;
+            guard.last_error = None;
+            let snap = snapshot_from_inner(&guard);
+            let _ = self.tx.send(snap.clone());
+            snap
+        };
+        Response::Ok {
+            state: Box::new(state),
+            devices: None,
+            history: None,
+            message: None,
+        }
+    }
+
     pub async fn on_saved(&self, path: String, kind: String) -> Response {
         append_history(&path, &kind);
         let state = {
@@ -867,25 +923,34 @@ async fn copy_to_clipboard(text: &str) {
     let _ = child.wait().await;
 }
 
+fn is_portal_user_cancel(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    lower.contains("canceled by the user")
+        || lower.contains("cancelled by the user")
+        || lower.contains("selectsources failed")
+}
+
 fn load_history(limit: usize) -> Vec<HistoryEntry> {
     let path = history_path();
     let Ok(raw) = fs::read_to_string(path) else {
         return Vec::new();
     };
     let mut list: Vec<HistoryEntry> = serde_json::from_str(&raw).unwrap_or_default();
+    list.retain(|e| Path::new(&e.path).exists());
     list.truncate(limit);
     list
 }
 
-fn append_history(path: &str, kind: &str) {
+fn save_history(list: &[HistoryEntry]) {
     let sdir = state_dir();
     let _ = fs::create_dir_all(&sdir);
-    let hpath = history_path();
-    let mut list: Vec<HistoryEntry> = fs::read_to_string(&hpath)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    if let Ok(json) = serde_json::to_string_pretty(list) {
+        let _ = fs::write(history_path(), json);
+    }
+}
 
+fn append_history(path: &str, kind: &str) {
+    let mut list = load_history(50);
     let (ts, _) = format_timestamp_now();
     let size_bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     list.retain(|e| e.path != path);
@@ -899,17 +964,25 @@ fn append_history(path: &str, kind: &str) {
         },
     );
     list.truncate(50);
-    if let Ok(json) = serde_json::to_string_pretty(&list) {
-        let _ = fs::write(hpath, json);
-    }
+    save_history(&list);
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::{build_gsr_record_args, build_gsr_replay_args};
+    use super::{build_gsr_record_args, build_gsr_replay_args, is_portal_user_cancel};
     use crate::protocol::{CaptureTarget, ReplayOptions, StartOptions};
+
+    #[test]
+    fn detects_portal_user_cancel() {
+        assert!(is_portal_user_cancel(
+            "gsr error: gsr_capture_portal_setup_dbus: SelectSources failed | It seems like desktop portal capture was canceled by the user."
+        ));
+        assert!(!is_portal_user_cancel(
+            "gsr error: gsr_kms_client_init: kms server died"
+        ));
+    }
 
     #[test]
     fn builds_region_record_args() {
