@@ -27,6 +27,7 @@
             pkgs.wl-clipboard
             pkgs.xdg-utils
             pkgs.util-linux
+            pkgs.ffmpeg
             qsPkg
           ];
         in
@@ -95,6 +96,7 @@
               pkgs.wl-clipboard
               pkgs.xdg-utils
               pkgs.util-linux
+              pkgs.ffmpeg
               pkgs.kdePackages.qtdeclarative
               qsPkg
             ];

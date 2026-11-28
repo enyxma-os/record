@@ -7,7 +7,8 @@ use clap::{Parser, Subcommand, ValueEnum};
 
 use enyxma_record::config::{config_dir, load_user_config, recordings_dir, socket_path};
 use enyxma_record::protocol::{
-    CaptureTarget, QualityPreset, ReplayOptions, Request, Response, StartOptions, VideoCodec,
+    CaptureTarget, ExportPreset, QualityPreset, ReplayOptions, Request, Response, StartOptions,
+    VideoCodec,
 };
 
 #[derive(Parser)]
@@ -59,6 +60,23 @@ impl From<QualityArg> for QualityPreset {
             QualityArg::High => Self::High,
             QualityArg::VeryHigh => Self::VeryHigh,
             QualityArg::Ultra => Self::Ultra,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ExportPresetArg {
+    Social,
+    Mockup,
+    AutoZoom,
+}
+
+impl From<ExportPresetArg> for ExportPreset {
+    fn from(v: ExportPresetArg) -> Self {
+        match v {
+            ExportPresetArg::Social => Self::Social,
+            ExportPresetArg::Mockup => Self::Mockup,
+            ExportPresetArg::AutoZoom => Self::AutoZoom,
         }
     }
 }
@@ -144,6 +162,11 @@ enum Commands {
     Osd {
         badge: String,
         text: String,
+    },
+    Export {
+        path: String,
+        #[arg(long, value_enum, default_value_t = ExportPresetArg::Social)]
+        preset: ExportPresetArg,
     },
     Watch,
 }
@@ -271,6 +294,13 @@ fn main() {
         Commands::Copy { path } => handle_copy_file(&path),
         Commands::OpenDir => handle_open_dir(),
         Commands::Osd { badge, text } => handle_osd(&badge, &text),
+        Commands::Export { path, preset } => handle_single(
+            Request::Export {
+                path,
+                preset: preset.into(),
+            },
+            false,
+        ),
         Commands::Watch => watch_stream(),
     }
 }

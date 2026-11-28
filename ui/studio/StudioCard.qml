@@ -973,6 +973,25 @@ Rectangle {
                     }
 
                     Rectangle {
+                        visible: ctrl.exportActive
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        radius: theme.radiusBtn
+                        color: theme.accentDim
+                        border.width: 1
+                        border.color: theme.accent
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⚙  " + theme.t("Video dışa aktarılıyor...", "Exporting video...")
+                            color: theme.accent
+                            font.family: theme.fontMono
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
                         visible: ctrl.historyItems.length === 0
                         Layout.fillWidth: true
                         implicitHeight: 72
@@ -992,118 +1011,175 @@ Rectangle {
 
                     Repeater {
                         model: ctrl.historyItems
-                        delegate: Rectangle {
+                        delegate: ColumnLayout {
                             required property var modelData
                             readonly property bool isCopied: ctrl.copiedPath === modelData.path
+                            readonly property bool isExp: ctrl.expandedExportPath === modelData.path
                             Layout.fillWidth: true
-                            implicitHeight: 44
-                            radius: theme.radiusBtn
-                            color: theme.surface1
-                            border.width: 1
-                            border.color: isCopied ? theme.accent : theme.borderSubtle
+                            spacing: 4
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 44
+                                radius: theme.radiusBtn
+                                color: theme.surface1
+                                border.width: 1
+                                border.color: (isCopied || isExp) ? theme.accent : theme.borderSubtle
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 8
+                                    spacing: 5
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+
+                                        Text {
+                                            text: modelData.name
+                                            color: theme.textPrimary
+                                            font.family: theme.fontMono
+                                            font.pixelSize: 11
+                                            elide: Text.ElideMiddle
+                                            Layout.fillWidth: true
+                                        }
+                                        Text {
+                                            text: (modelData.kind === "replay"
+                                                ? theme.t("SON AN", "REPLAY")
+                                                : (modelData.kind === "export"
+                                                    ? theme.t("DIŞA AKTARIM", "EXPORT")
+                                                    : theme.t("KAYIT", "RECORDING"))) + " · " + modelData.sizeLabel
+                                            color: modelData.kind === "export" ? theme.accent : theme.textSecondary
+                                            font.family: theme.fontMono
+                                            font.pixelSize: 9
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: 38
+                                        implicitHeight: 26
+                                        radius: theme.radiusBtn
+                                        color: playMa.containsMouse ? theme.accent : theme.surface2
+                                        border.width: 1
+                                        border.color: theme.borderSubtle
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: theme.t("Aç", "Play")
+                                            color: playMa.containsMouse ? theme.accentFg : theme.textPrimary
+                                            font.family: theme.fontBody
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            id: playMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ctrl.openFile(modelData.path)
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: 56
+                                        implicitHeight: 26
+                                        radius: theme.radiusBtn
+                                        color: isCopied ? theme.accent : (cpMa.containsMouse ? theme.accent : theme.surface2)
+                                        border.width: 1
+                                        border.color: isCopied ? theme.accent : theme.borderSubtle
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: isCopied ? ("✓ " + theme.t("Tamam", "Done")) : theme.t("Kopyala", "Copy")
+                                            color: (isCopied || cpMa.containsMouse) ? theme.accentFg : theme.textPrimary
+                                            font.family: theme.fontBody
+                                            font.pixelSize: 10
+                                        }
+
+                                        MouseArea {
+                                            id: cpMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ctrl.copyFile(modelData.path)
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: 26
+                                        implicitHeight: 26
+                                        radius: theme.radiusBtn
+                                        color: isExp ? theme.accent : (expMa.containsMouse ? theme.surface2 : theme.surface2)
+                                        border.width: 1
+                                        border.color: isExp ? theme.accent : theme.borderSubtle
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "✦"
+                                            color: isExp ? theme.accentFg : theme.accent
+                                            font.family: theme.fontMono
+                                            font.pixelSize: 11
+                                        }
+
+                                        MouseArea {
+                                            id: expMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                ctrl.expandedExportPath = isExp ? "" : modelData.path
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: 26
+                                        implicitHeight: 26
+                                        radius: theme.radiusBtn
+                                        color: delMa.containsMouse ? theme.danger : theme.surface2
+                                        border.width: 1
+                                        border.color: theme.borderSubtle
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "✕"
+                                            color: delMa.containsMouse ? theme.dangerFg : theme.textSecondary
+                                            font.family: theme.fontMono
+                                            font.pixelSize: 10
+                                        }
+
+                                        MouseArea {
+                                            id: delMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: ctrl.deleteHistoryItem(modelData.path)
+                                        }
+                                    }
+                                }
+                            }
 
                             RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
+                                visible: isExp
+                                Layout.fillWidth: true
                                 spacing: 6
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 1
-
-                                    Text {
-                                        text: modelData.name
-                                        color: theme.textPrimary
-                                        font.family: theme.fontMono
-                                        font.pixelSize: 11
-                                        elide: Text.ElideMiddle
-                                        Layout.fillWidth: true
-                                    }
-                                    Text {
-                                        text: (modelData.kind === "replay"
-                                            ? theme.t("SON AN", "REPLAY")
-                                            : theme.t("KAYIT", "RECORDING")) + " · " + modelData.sizeLabel
-                                        color: theme.textSecondary
-                                        font.family: theme.fontMono
-                                        font.pixelSize: 9
-                                    }
+                                SegButton {
+                                    label: theme.t("X / Sosyal", "X / Social")
+                                    enabledBtn: !ctrl.exportActive
+                                    onClicked: ctrl.startExport(modelData.path, "social")
                                 }
-
-                                Rectangle {
-                                    implicitWidth: 42
-                                    implicitHeight: 26
-                                    radius: theme.radiusBtn
-                                    color: playMa.containsMouse ? theme.accent : theme.surface2
-                                    border.width: 1
-                                    border.color: theme.borderSubtle
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: theme.t("Aç", "Play")
-                                        color: playMa.containsMouse ? theme.accentFg : theme.textPrimary
-                                        font.family: theme.fontBody
-                                        font.pixelSize: 10
-                                        font.bold: true
-                                    }
-
-                                    MouseArea {
-                                        id: playMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ctrl.openFile(modelData.path)
-                                    }
+                                SegButton {
+                                    label: "Mockup"
+                                    enabledBtn: !ctrl.exportActive
+                                    onClicked: ctrl.startExport(modelData.path, "mockup")
                                 }
-
-                                Rectangle {
-                                    implicitWidth: 64
-                                    implicitHeight: 26
-                                    radius: theme.radiusBtn
-                                    color: isCopied ? theme.accent : (cpMa.containsMouse ? theme.accent : theme.surface2)
-                                    border.width: 1
-                                    border.color: isCopied ? theme.accent : theme.borderSubtle
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: isCopied ? ("✓ " + theme.t("Tamam", "Done")) : theme.t("Kopyala", "Copy")
-                                        color: (isCopied || cpMa.containsMouse) ? theme.accentFg : theme.textPrimary
-                                        font.family: theme.fontBody
-                                        font.pixelSize: 10
-                                    }
-
-                                    MouseArea {
-                                        id: cpMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ctrl.copyFile(modelData.path)
-                                    }
-                                }
-
-                                Rectangle {
-                                    implicitWidth: 26
-                                    implicitHeight: 26
-                                    radius: theme.radiusBtn
-                                    color: delMa.containsMouse ? theme.danger : theme.surface2
-                                    border.width: 1
-                                    border.color: theme.borderSubtle
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "✕"
-                                        color: delMa.containsMouse ? theme.dangerFg : theme.textSecondary
-                                        font.family: theme.fontMono
-                                        font.pixelSize: 10
-                                    }
-
-                                    MouseArea {
-                                        id: delMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ctrl.deleteHistoryItem(modelData.path)
-                                    }
+                                SegButton {
+                                    label: theme.t("Oto-Zoom", "Auto-Zoom")
+                                    enabledBtn: !ctrl.exportActive
+                                    onClicked: ctrl.startExport(modelData.path, "auto-zoom")
                                 }
                             }
                         }

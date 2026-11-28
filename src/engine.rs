@@ -1,21 +1,26 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::process::Command;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio::task::JoinHandle;
 
 use crate::config::{
     format_timestamp_now, history_path, is_english, load_user_config, recordings_dir, state_dir,
+    trace_path_for_video, traces_dir,
 };
+use crate::cursor::{resolve_capture_bounds, spawn_cursor_sampler, CursorTrace};
 use crate::devices::{
     build_audio_spec, focused_hyprland_monitor, list_audio_devices, list_monitors, probe_devices,
 };
+use crate::postproc::run_export_job;
 use crate::protocol::{
-    normalize_region_geometry, CaptureTarget, DaemonState, HistoryEntry, RecordingStatus,
-    ReplayOptions, Response, StartOptions,
+    normalize_region_geometry, CaptureTarget, DaemonState, ExportPreset, HistoryEntry,
+    RecordingStatus, ReplayOptions, Response, StartOptions,
 };
 
 struct ActiveSession {
@@ -33,6 +38,8 @@ struct ActiveSession {
     stopping: bool,
     discarded: bool,
     recorded_by_hook: bool,
+    cursor_stop: Arc<AtomicBool>,
+    cursor_task: Option<JoinHandle<CursorTrace>>,
 }
 
 struct ReplaySession {
@@ -44,6 +51,8 @@ struct EngineInner {
     status: RecordingStatus,
     active: Option<ActiveSession>,
     replay: Option<ReplaySession>,
+    export_active: bool,
+    export_preset: Option<String>,
     last_saved_path: Option<String>,
     last_error: Option<String>,
 }
@@ -54,6 +63,8 @@ impl Default for EngineInner {
             status: RecordingStatus::Idle,
             active: None,
             replay: None,
+            export_active: false,
+            export_preset: None,
             last_saved_path: None,
             last_error: None,
         }
@@ -64,6 +75,7 @@ impl Default for EngineInner {
 pub struct RecordEngine {
     inner: Arc<Mutex<EngineInner>>,
     tx: broadcast::Sender<DaemonState>,
+    export_tx: mpsc::UnboundedSender<(PathBuf, ExportPreset)>,
 }
 
 impl Default for RecordEngine {
@@ -75,9 +87,65 @@ impl Default for RecordEngine {
 impl RecordEngine {
     pub fn new() -> Self {
         let (tx, _) = broadcast::channel(64);
+        let (export_tx, mut export_rx) = mpsc::unbounded_channel::<(PathBuf, ExportPreset)>();
+        let inner = Arc::new(Mutex::new(EngineInner::default()));
+
+        let worker_inner = inner.clone();
+        let worker_tx = tx.clone();
+        tokio::spawn(async move {
+            while let Some((src_path, preset)) = export_rx.recv().await {
+                {
+                    let mut guard = worker_inner.lock().await;
+                    guard.export_active = true;
+                    guard.export_preset = Some(preset.as_suffix().to_string());
+                    let _ = worker_tx.send(snapshot_from_inner(&guard));
+                }
+
+                let res = run_export_job(&src_path, preset).await;
+                let en = is_english();
+                let (title, body) = match res {
+                    Ok(out_path) => {
+                        let out_str = out_path.to_string_lossy().to_string();
+                        append_history(&out_str, "export");
+                        let mut guard = worker_inner.lock().await;
+                        guard.export_active = false;
+                        guard.export_preset = None;
+                        guard.last_saved_path = Some(out_str.clone());
+                        guard.last_error = None;
+                        let _ = worker_tx.send(snapshot_from_inner(&guard));
+                        (
+                            if en {
+                                "Export Ready"
+                            } else {
+                                "Dışa Aktarım Hazır"
+                            },
+                            out_str,
+                        )
+                    }
+                    Err(err_msg) => {
+                        let mut guard = worker_inner.lock().await;
+                        guard.export_active = false;
+                        guard.export_preset = None;
+                        guard.last_error = Some(err_msg.clone());
+                        let _ = worker_tx.send(snapshot_from_inner(&guard));
+                        (
+                            if en {
+                                "Export Failed"
+                            } else {
+                                "Dışa Aktarım Başarısız"
+                            },
+                            err_msg,
+                        )
+                    }
+                };
+                send_notification(title, &body).await;
+            }
+        });
+
         Self {
-            inner: Arc::new(Mutex::new(EngineInner::default())),
+            inner,
             tx,
+            export_tx,
         }
     }
 
@@ -208,6 +276,11 @@ impl RecordEngine {
             };
         };
 
+        let cursor_stop = Arc::new(AtomicBool::new(false));
+        let cursor_task = resolve_capture_bounds(&opts.target, &w_arg)
+            .await
+            .map(|bounds| spawn_cursor_sampler(bounds, cursor_stop.clone()));
+
         let start_label = target_label.clone();
         let start_fps = opts.fps;
         let state = {
@@ -229,6 +302,8 @@ impl RecordEngine {
                 stopping: false,
                 discarded: false,
                 recorded_by_hook: false,
+                cursor_stop,
+                cursor_task,
             });
             let snap = snapshot_from_inner(&guard);
             let _ = self.tx.send(snap.clone());
@@ -273,15 +348,22 @@ impl RecordEngine {
             let notify_body: Option<String>;
             let en = is_english();
 
-            {
+            let (trace_handle, trace_output, was_discarded) = {
                 let mut guard = engine.inner.lock().await;
-                let Some(sess) = guard.active.take() else {
+                let Some(mut sess) = guard.active.take() else {
                     guard.status = RecordingStatus::Idle;
                     let _ = engine.tx.send(snapshot_from_inner(&guard));
                     return;
                 };
+                sess.cursor_stop.store(true, Ordering::Relaxed);
+                let trace_handle = sess.cursor_task.take();
+                let trace_output = sess.output_path.clone();
+                let was_discarded = sess.discarded;
 
                 if sess.discarded {
+                    if let Some(h) = &trace_handle {
+                        h.abort();
+                    }
                     let _ = fs::remove_file(&sess.output_path);
                     guard.status = RecordingStatus::Idle;
                     notify_title = Some(if en {
@@ -361,6 +443,20 @@ impl RecordEngine {
                     }
                 }
                 let _ = engine.tx.send(snapshot_from_inner(&guard));
+                (trace_handle, trace_output, was_discarded)
+            };
+
+            if !was_discarded {
+                if let Some(handle) = trace_handle {
+                    if let Ok(trace) = handle.await {
+                        if trace.samples.len() >= 2 && trace_output.exists() {
+                            let _ = fs::create_dir_all(traces_dir());
+                            if let Ok(json) = serde_json::to_string(&trace) {
+                                let _ = fs::write(trace_path_for_video(&trace_output), json);
+                            }
+                        }
+                    }
+                }
             }
 
             if should_copy {
@@ -671,6 +767,7 @@ impl RecordEngine {
             };
         }
         let _ = fs::remove_file(target_path);
+        let _ = fs::remove_file(trace_path_for_video(Path::new(target_path)));
         save_history(&items);
 
         let state = {
@@ -704,6 +801,26 @@ impl RecordEngine {
             devices: None,
             history: None,
             message: None,
+        }
+    }
+
+    pub async fn enqueue_export(&self, path: &str, preset: ExportPreset) -> Response {
+        let src = PathBuf::from(path);
+        if !src.exists() {
+            return Response::Error {
+                message: format!("Source video not found: {path}"),
+            };
+        }
+        if self.export_tx.send((src, preset)).is_err() {
+            return Response::Error {
+                message: "Export worker channel closed".into(),
+            };
+        }
+        Response::Ok {
+            state: Box::new(self.snapshot().await),
+            devices: None,
+            history: None,
+            message: Some("Export queued".into()),
         }
     }
 
@@ -861,6 +978,8 @@ fn snapshot_from_inner(inner: &EngineInner) -> DaemonState {
         noise_suppression: inner.active.as_ref().is_some_and(|s| s.noise_suppression),
         replay_running: inner.replay.is_some(),
         replay_buffer_seconds: inner.replay.as_ref().map(|r| r.buffer_seconds),
+        export_active: inner.export_active,
+        export_preset: inner.export_preset.clone(),
         last_saved_path: inner.last_saved_path.clone(),
         last_error: inner.last_error.clone(),
     }
