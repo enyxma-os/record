@@ -14,7 +14,7 @@ use crate::devices::{
     build_audio_spec, focused_hyprland_monitor, list_audio_devices, list_monitors, probe_devices,
 };
 use crate::protocol::{
-    is_valid_region_geometry, CaptureTarget, DaemonState, HistoryEntry, RecordingStatus,
+    normalize_region_geometry, CaptureTarget, DaemonState, HistoryEntry, RecordingStatus,
     ReplayOptions, Response, StartOptions,
 };
 
@@ -107,12 +107,13 @@ impl RecordEngine {
             }
         }
 
-        if let CaptureTarget::Region { geometry } = &opts.target {
-            if !is_valid_region_geometry(geometry) {
+        if let CaptureTarget::Region { geometry } = &mut opts.target {
+            let Some(norm) = normalize_region_geometry(geometry) else {
                 return Response::Error {
-                    message: format!("Invalid region geometry: {geometry}"),
+                    message: format!("Invalid or too small region geometry: {geometry}"),
                 };
-            }
+            };
+            *geometry = norm;
         }
 
         if opts.fps == 0 {
@@ -158,7 +159,7 @@ impl RecordEngine {
             }
         );
 
-        let (w_arg, region_arg, target_label) = match &opts.target {
+        let (w_arg, target_label) = match &opts.target {
             CaptureTarget::Screen { output } => {
                 let mon = output
                     .as_deref()
@@ -166,14 +167,10 @@ impl RecordEngine {
                     .map(ToString::to_string)
                     .or(probed_monitor)
                     .unwrap_or_else(|| "screen".to_string());
-                (mon.clone(), None, mon)
+                (mon.clone(), mon)
             }
-            CaptureTarget::Portal => ("portal".to_string(), None, "portal".to_string()),
-            CaptureTarget::Region { geometry } => (
-                "region".to_string(),
-                Some(geometry.as_str()),
-                format!("region:{geometry}"),
-            ),
+            CaptureTarget::Portal => ("portal".to_string(), "portal".to_string()),
+            CaptureTarget::Region { geometry } => (geometry.clone(), format!("region:{geometry}")),
         };
         let audio_spec = build_audio_spec(
             opts.desktop_audio,
@@ -184,7 +181,6 @@ impl RecordEngine {
         let hook_bin = resolve_hook_bin();
         let args = build_gsr_record_args(
             &w_arg,
-            region_arg,
             &opts,
             audio_spec.as_deref(),
             &hook_bin,
@@ -761,18 +757,14 @@ impl RecordEngine {
 
 pub fn build_gsr_record_args(
     w_arg: &str,
-    region: Option<&str>,
     opts: &StartOptions,
     audio_spec: Option<&str>,
     hook_bin: &Path,
     output_file: &Path,
 ) -> Vec<String> {
-    let mut args = vec!["-w".to_string(), w_arg.to_string()];
-    if let Some(reg) = region {
-        args.push("-region".to_string());
-        args.push(reg.to_string());
-    }
-    args.extend([
+    let mut args = vec![
+        "-w".to_string(),
+        w_arg.to_string(),
         "-f".to_string(),
         opts.fps.to_string(),
         "-k".to_string(),
@@ -787,7 +779,7 @@ pub fn build_gsr_record_args(
         "limited".to_string(),
         "-cursor".to_string(),
         if opts.cursor { "yes" } else { "no" }.to_string(),
-    ]);
+    ];
     if let Some(audio) = audio_spec {
         args.push("-a".to_string());
         args.push(audio.to_string());
@@ -994,14 +986,13 @@ mod tests {
             ..StartOptions::default()
         };
         let args = build_gsr_record_args(
-            "region",
-            Some("640x480+10+20"),
+            "640x480+10+20",
             &opts,
             Some("default_output|rnnoise_source"),
             Path::new("/usr/bin/enyxma-record-hook"),
             Path::new("/tmp/out.mp4"),
         );
-        assert!(args.windows(2).any(|w| w == ["-region", "640x480+10+20"]));
+        assert!(args.windows(2).any(|w| w == ["-w", "640x480+10+20"]));
         assert!(args
             .windows(2)
             .any(|w| w == ["-a", "default_output|rnnoise_source"]));

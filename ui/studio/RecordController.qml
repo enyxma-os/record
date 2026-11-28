@@ -28,6 +28,8 @@ Item {
     // Probed devices and history
     property var monitors: []
     property string focusedMonitor: ""
+    property var windows: []
+    property string selectedWindowGeom: ""
     property bool rnnoiseAvailable: false
     property var historyItems: []
 
@@ -181,19 +183,24 @@ Item {
     }
 
     function dispatchStart() {
+        var useWindowGeom = (root.target === "portal" && root.selectedWindowGeom.length > 0)
+        var effectiveTarget = useWindowGeom ? "region" : root.target
         var args = [
             "enyxma-record", "start",
             "--quiet-start",
-            "--target", root.target,
+            "--target", effectiveTarget,
             "--fps", String(root.fps),
             "--codec", root.codec,
             "--quality", root._cliQuality(root.quality)
         ]
-        if (root.target === "screen" && root.selectedMonitor.length > 0) {
+        if (effectiveTarget === "screen" && root.selectedMonitor.length > 0) {
             args.push("--output")
             args.push(root.selectedMonitor)
         }
-        if (root.target === "region" && root._pendingRegion.length > 0) {
+        if (useWindowGeom) {
+            args.push("--region")
+            args.push(root.selectedWindowGeom)
+        } else if (root.target === "region" && root._pendingRegion.length > 0) {
             args.push("--region")
             args.push(root._pendingRegion)
         }
@@ -364,6 +371,18 @@ Item {
                     root.rnnoiseAvailable = d.devices.rnnoise_available === true
                     if (root.selectedMonitor === "" && root.focusedMonitor !== "") {
                         root.selectedMonitor = root.focusedMonitor
+                    }
+                    var wins = Array.isArray(d.devices.windows) ? d.devices.windows : []
+                    root.windows = wins
+                    var found = false
+                    for (var wi = 0; wi < wins.length; wi++) {
+                        if (String(wins[wi].geometry || "") === root.selectedWindowGeom) {
+                            found = true
+                            break
+                        }
+                    }
+                    if (!found) {
+                        root.selectedWindowGeom = wins.length > 0 ? String(wins[0].geometry || "") : ""
                     }
                 }
             } catch (e) {

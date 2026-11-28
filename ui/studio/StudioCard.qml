@@ -459,26 +459,117 @@ Rectangle {
                         }
                     }
 
-                    Rectangle {
+                    ColumnLayout {
                         visible: ctrl.target === "portal"
                         Layout.fillWidth: true
-                        implicitHeight: portalHintTxt.implicitHeight + 12
-                        radius: theme.radiusBtn
-                        color: theme.surface1
-                        border.width: 1
-                        border.color: theme.borderSubtle
+                        spacing: 6
 
-                        Text {
-                            id: portalHintTxt
-                            anchors { fill: parent; margins: 6 }
-                            text: theme.t(
-                                "Başlatınca açılan seçim penceresinde 'Window' sekmesine tıklayıp kaydedilecek pencereyi seçin.",
-                                "In the picker that opens, switch to the 'Window' tab and select a window."
-                            )
-                            color: theme.textSecondary
-                            font.family: theme.fontBody
-                            font.pixelSize: 10
-                            wrapMode: Text.WordWrap
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            Text {
+                                text: theme.t("KAYDEDİLECEK PENCERE", "TARGET WINDOW")
+                                color: theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: 10
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                implicitWidth: 24
+                                implicitHeight: 22
+                                radius: theme.radiusBtn
+                                color: refWinMa.containsMouse ? theme.surface2 : theme.surface1
+                                border.width: 1
+                                border.color: theme.borderSubtle
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "↻"
+                                    color: theme.accent
+                                    font.family: theme.fontMono
+                                    font.pixelSize: 11
+                                }
+
+                                MouseArea {
+                                    id: refWinMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.refreshDevices()
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: ctrl.windows.length === 0
+                            Layout.fillWidth: true
+                            implicitHeight: portalHintTxt.implicitHeight + 12
+                            radius: theme.radiusBtn
+                            color: theme.surface1
+                            border.width: 1
+                            border.color: theme.borderSubtle
+
+                            Text {
+                                id: portalHintTxt
+                                anchors { fill: parent; margins: 6 }
+                                text: theme.t(
+                                    "Bu çalışma alanında açık pencere bulunamadı; başlatınca sistem seçicisi açılır.",
+                                    "No open windows found on this workspace; system picker will open."
+                                )
+                                color: theme.textSecondary
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+
+                        Repeater {
+                            model: ctrl.windows
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property string winGeom: String(modelData.geometry || "")
+                                readonly property bool isSel: ctrl.selectedWindowGeom === winGeom
+                                Layout.fillWidth: true
+                                implicitHeight: 34
+                                radius: theme.radiusBtn
+                                color: isSel ? theme.accentDim : (winMa.containsMouse ? theme.surface2 : theme.surface1)
+                                border.width: 1
+                                border.color: isSel ? theme.accent : theme.borderSubtle
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    spacing: 8
+
+                                    Text {
+                                        text: String(modelData.class || "app")
+                                        color: isSel ? theme.accent : theme.textSecondary
+                                        font.family: theme.fontMono
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+
+                                    Text {
+                                        text: String(modelData.title || "")
+                                        color: theme.textPrimary
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: winMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ctrl.selectedWindowGeom = winGeom
+                                }
+                            }
                         }
                     }
 

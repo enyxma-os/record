@@ -14,35 +14,28 @@ impl Default for CaptureTarget {
     }
 }
 
-pub fn is_valid_region_geometry(s: &str) -> bool {
-    let Some((size_part, pos_part)) = s.split_once('+') else {
-        return false;
-    };
-    let Some((w_str, h_str)) = size_part.split_once('x') else {
-        return false;
-    };
-    let Some((x_str, y_str)) = pos_part.split_once('+') else {
-        return false;
-    };
+pub fn normalize_region_geometry(s: &str) -> Option<String> {
+    let (size_part, pos_part) = s.trim().split_once('+')?;
+    let (w_str, h_str) = size_part.split_once('x')?;
+    let (x_str, y_str) = pos_part.split_once('+')?;
     let all_digits = [w_str, h_str, x_str, y_str]
         .iter()
         .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
     if !all_digits {
-        return false;
+        return None;
     }
-    let Ok(w) = w_str.parse::<u32>() else {
-        return false;
-    };
-    let Ok(h) = h_str.parse::<u32>() else {
-        return false;
-    };
-    let Ok(_x) = x_str.parse::<u32>() else {
-        return false;
-    };
-    let Ok(_y) = y_str.parse::<u32>() else {
-        return false;
-    };
-    w > 0 && h > 0
+    let w = w_str.parse::<u32>().ok()? & !1;
+    let h = h_str.parse::<u32>().ok()? & !1;
+    let x = x_str.parse::<u32>().ok()?;
+    let y = y_str.parse::<u32>().ok()?;
+    if w < 16 || h < 16 {
+        return None;
+    }
+    Some(format!("{w}x{h}+{x}+{y}"))
+}
+
+pub fn is_valid_region_geometry(s: &str) -> bool {
+    normalize_region_geometry(s).is_some()
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -159,10 +152,21 @@ pub struct DeviceInfo {
     pub description: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WindowInfo {
+    pub address: String,
+    pub title: String,
+    pub class: String,
+    pub geometry: String,
+    pub focused: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DevicesReport {
     pub monitors: Vec<DeviceInfo>,
     pub audio_devices: Vec<DeviceInfo>,
+    #[serde(default)]
+    pub windows: Vec<WindowInfo>,
     pub focused_monitor: Option<String>,
     pub rnnoise_available: bool,
 }
@@ -230,12 +234,21 @@ pub enum Response {
 
 #[cfg(test)]
 mod tests {
-    use super::is_valid_region_geometry;
+    use super::{is_valid_region_geometry, normalize_region_geometry};
 
     #[test]
     fn valid_geometries_pass() {
         assert!(is_valid_region_geometry("1920x1080+0+0"));
         assert!(is_valid_region_geometry("800x600+120+45"));
+    }
+
+    #[test]
+    fn normalizes_odd_dimensions_to_even() {
+        assert_eq!(
+            normalize_region_geometry("813x547+120+80").as_deref(),
+            Some("812x546+120+80")
+        );
+        assert_eq!(normalize_region_geometry("15x100+0+0"), None);
     }
 
     #[test]

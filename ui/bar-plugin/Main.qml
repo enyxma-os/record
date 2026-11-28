@@ -23,23 +23,25 @@ Item {
     property bool replayRunning: false
     property int replayBufferSeconds: 60
 
-    readonly property bool active: status !== "idle" || replayRunning
+    readonly property bool isRecording: status === "recording"
+    readonly property bool isBusy: status !== "idle"
     readonly property color accentColor: isGotham ? "#f0b429" : _dynPrimary
     readonly property color dangerColor: isGotham ? "#e11d48" : _dynDanger
     readonly property color surfaceColor: isGotham ? "#11141c" : _dynSurfaceContainer
     readonly property color textColor: isGotham ? "#e2e8f0" : _dynSurfaceFg
     readonly property color outlineColor: isGotham ? "#222834" : _dynOutline
 
-    visible: active
-    implicitWidth: active ? pillRect.implicitWidth : 0
-    implicitHeight: active ? 24 : 0
+    visible: true
+    implicitWidth: pillRect.implicitWidth
+    implicitHeight: 24
 
-    onActiveChanged: {
-        if (active) {
-            hyprColorsFile.reload()
-            colorsFile.reload()
-            settingsFile.reload()
-        }
+    onStatusChanged: _reloadTheme()
+    onReplayRunningChanged: _reloadTheme()
+
+    function _reloadTheme() {
+        hyprColorsFile.reload()
+        colorsFile.reload()
+        settingsFile.reload()
     }
 
     function formatDuration(ms) {
@@ -72,7 +74,10 @@ Item {
         } catch (e) {}
     }
 
-    Component.onCompleted: watchProc.running = true
+    Component.onCompleted: {
+        watchProc.running = true
+        _reloadTheme()
+    }
 
     FileView {
         id: hyprColorsFile
@@ -135,29 +140,29 @@ Item {
     Rectangle {
         id: pillRect
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: row.implicitWidth + 16
+        implicitWidth: row.implicitWidth + 14
         implicitHeight: 24
         radius: root.isGotham ? 0 : 12
-        color: ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.15) : root.surfaceColor
+        color: ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.18) : root.surfaceColor
         border.width: 1
-        border.color: root.status === "recording"
+        border.color: root.isRecording
             ? root.dangerColor
-            : (root.status === "paused" || root.status === "saving" ? root.accentColor : root.outlineColor)
+            : (root.status === "paused" || root.status === "saving" || root.replayRunning ? root.accentColor : root.outlineColor)
 
         RowLayout {
             id: row
             anchors.centerIn: parent
-            spacing: 6
+            spacing: 5
 
             Rectangle {
-                visible: root.status === "recording"
+                visible: root.isRecording || (root.status === "idle" && !root.replayRunning)
                 width: 7
                 height: 7
                 radius: root.isGotham ? 0 : 4
-                color: root.dangerColor
+                color: root.isRecording ? root.dangerColor : root.accentColor
 
                 SequentialAnimation on opacity {
-                    running: root.status === "recording" && !root.reduceMotion
+                    running: root.isRecording && !root.reduceMotion
                     loops: Animation.Infinite
                     NumberAnimation { from: 1.0; to: 0.25; duration: 650 }
                     NumberAnimation { from: 0.25; to: 1.0; duration: 650 }
@@ -165,7 +170,7 @@ Item {
             }
 
             Text {
-                visible: root.status !== "recording"
+                visible: root.status === "paused" || root.status === "saving" || (root.status === "idle" && root.replayRunning)
                 text: root.status === "paused" ? "⏸" : (root.status === "saving" ? "…" : "↺")
                 color: root.accentColor
                 font.family: "JetBrainsMono Nerd Font"
@@ -174,11 +179,12 @@ Item {
             }
 
             Text {
-                text: root.status === "saving"
-                    ? (root.lang === "en" ? "SAVING" : "KAYIT")
-                    : (root.status === "idle" && root.replayRunning
-                        ? (root.replayBufferSeconds + "s")
-                        : root.formatDuration(root.elapsedMs))
+                text: {
+                    if (root.status === "saving") return root.lang === "en" ? "SAVING" : "KAYIT"
+                    if (root.isBusy) return root.formatDuration(root.elapsedMs)
+                    if (root.replayRunning) return root.replayBufferSeconds + "s"
+                    return root.lang === "en" ? "REC" : "KAYIT"
+                }
                 color: root.textColor
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 11
@@ -206,4 +212,3 @@ Item {
         }
     }
 }
-
