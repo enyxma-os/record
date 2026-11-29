@@ -32,8 +32,9 @@ Item {
     readonly property color outlineColor: isGotham ? "#222834" : _dynOutline
 
     visible: true
+    Layout.fillHeight: root.isGotham
     implicitWidth: pillRect.implicitWidth
-    implicitHeight: 24
+    implicitHeight: root.isGotham ? 34 : 24
 
     onStatusChanged: _reloadTheme()
     onReplayRunningChanged: _reloadTheme()
@@ -84,6 +85,8 @@ Item {
         path: root._xdgConfig + "/hypr/colors.lua"
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: hyprColorsFile.reload()
         onLoaded: root.isGotham = /preset\s*=\s*"gotham"/.test(String(hyprColorsFile.text() || ""))
     }
 
@@ -92,6 +95,8 @@ Item {
         path: root._configDir + "/colors.json"
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: colorsFile.reload()
         onLoaded: {
             try {
                 var d = JSON.parse(String(colorsFile.text() || "").trim() || "{}")
@@ -110,6 +115,8 @@ Item {
         path: root._configDir + "/settings.json"
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: settingsFile.reload()
         onLoaded: {
             try {
                 var d = JSON.parse(String(settingsFile.text() || "").trim() || "{}")
@@ -139,15 +146,24 @@ Item {
 
     Rectangle {
         id: pillRect
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: row.implicitWidth + 14
-        implicitHeight: 24
+        y: root.isGotham ? 0 : Math.round((parent.height - height) / 2)
+        implicitWidth: row.implicitWidth + (root.isGotham ? 16 : 14)
+        height: root.isGotham && parent ? parent.height : 24
         radius: root.isGotham ? 0 : 12
-        color: ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.18) : root.surfaceColor
-        border.width: 1
+        color: root.isGotham
+            ? (root.isBusy ? Qt.rgba(0.15, 0.18, 0.25, 0.90) : (ma.containsMouse ? Qt.rgba(0.12, 0.14, 0.20, 0.78) : "transparent"))
+            : (ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.18) : root.surfaceColor)
+        border.width: root.isGotham ? 0 : 1
         border.color: root.isRecording
             ? root.dangerColor
             : (root.status === "paused" || root.status === "saving" || root.replayRunning ? root.accentColor : root.outlineColor)
+
+        Rectangle {
+            visible: root.isGotham && (root.isBusy || root.replayRunning)
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 2
+            color: root.isRecording ? root.dangerColor : root.accentColor
+        }
 
         RowLayout {
             id: row

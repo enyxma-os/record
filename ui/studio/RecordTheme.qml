@@ -100,6 +100,8 @@ Item {
         path: root.hyprColorsPath
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: hyprColorsFile.reload()
         onLoaded: root._parseHyprColors(hyprColorsFile.text())
     }
 
@@ -108,6 +110,8 @@ Item {
         path: root.configDir + "/colors.json"
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: colorsFile.reload()
         onLoaded: root._parseColors(colorsFile.text())
     }
 
@@ -116,6 +120,8 @@ Item {
         path: root.configDir + "/settings.json"
         printErrors: false
         blockLoading: false
+        watchChanges: true
+        onFileChanged: settingsFile.reload()
         onLoaded: root._parseSettings(settingsFile.text())
     }
 }

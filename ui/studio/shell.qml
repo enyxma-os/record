@@ -136,7 +136,7 @@ ShellRoot {
     PanelWindow {
         id: studioWin
 
-        visible: recordCtrl.isOpen || recordCtrl.countdownValue > 0
+        visible: studioHost.opacity > 0.0 || recordCtrl.countdownValue > 0
         anchors { top: true; left: true; right: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -194,12 +194,30 @@ ShellRoot {
             }
         }
 
-        StudioCard {
-            visible: recordCtrl.isOpen
-            theme: recordTheme
-            ctrl: recordCtrl
-            x: studioWin.placeLeft ? 16 : Math.max(16, studioWin.width - width - 16)
-            y: 46
+        Item {
+            id: studioHost
+            anchors.fill: parent
+            opacity: recordCtrl.isOpen ? 1.0 : 0.0
+
+            Behavior on opacity {
+                enabled: !recordTheme.reduceMotion
+                NumberAnimation { duration: 240; easing.type: Easing.OutQuint }
+            }
+
+            StudioCard {
+                readonly property int targetY: recordTheme.isGotham ? 34 : 48
+                theme: recordTheme
+                ctrl: recordCtrl
+                x: recordTheme.isGotham
+                    ? (studioWin.placeLeft ? 0 : Math.max(0, studioWin.width - width))
+                    : (studioWin.placeLeft ? 12 : Math.max(12, studioWin.width - width - 12))
+                y: recordCtrl.isOpen ? targetY : Math.max(0, targetY - 16)
+
+                Behavior on y {
+                    enabled: !recordTheme.reduceMotion
+                    NumberAnimation { duration: 240; easing.type: Easing.OutQuint }
+                }
+            }
         }
     }
 }
