@@ -507,6 +507,7 @@ fn handle_panel(action: PanelAction) {
     let qml_str = qml_path.to_string_lossy();
 
     let ipc_ok = Command::new("quickshell")
+        .env_remove("QS_CONFIG_PATH")
         .args([
             "-p",
             qml_str.as_ref(),
@@ -532,6 +533,7 @@ fn handle_panel(action: PanelAction) {
         .unwrap_or_else(|| "enyxma-record-studio".into());
 
     let spawned = Command::new(studio_bin)
+        .env_remove("QS_CONFIG_PATH")
         .env("ENYXMA_RECORD_OPEN_ON_START", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -541,6 +543,7 @@ fn handle_panel(action: PanelAction) {
 
     if !spawned
         && Command::new("quickshell")
+            .env_remove("QS_CONFIG_PATH")
             .args(["-p", qml_str.as_ref()])
             .env("ENYXMA_RECORD_OPEN_ON_START", "1")
             .stdin(Stdio::null())
@@ -679,6 +682,7 @@ fn handle_osd(badge: &str, text: &str) {
     };
     let qml_str = qml_path.to_string_lossy();
     let _ = Command::new("quickshell")
+        .env_remove("QS_CONFIG_PATH")
         .args([
             "-p",
             qml_str.as_ref(),
