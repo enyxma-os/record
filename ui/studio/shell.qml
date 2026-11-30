@@ -136,7 +136,7 @@ ShellRoot {
     PanelWindow {
         id: studioWin
 
-        visible: studioHost.opacity > 0.0 || recordCtrl.countdownValue > 0
+        visible: recordCtrl.isOpen || studioHost.opacity > 0.0 || recordCtrl.countdownValue > 0
         anchors { top: true; left: true; right: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
