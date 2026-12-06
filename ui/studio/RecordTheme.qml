@@ -71,6 +71,14 @@ Item {
             var d = JSON.parse(s)
             if (!d || typeof d !== "object") return
             var re = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/
+            if (d.preset === "gotham") {
+                root.isGotham = true
+                if (typeof d.primary === "string" && re.test(d.primary)) root._gothamAccent = d.primary
+                return
+            }
+            if (d.preset === "dynamic") {
+                root.isGotham = false
+            }
             if (typeof d.primary === "string" && re.test(d.primary)) root._dynPrimary = d.primary
             if (typeof d.primaryFg === "string" && re.test(d.primaryFg)) root._dynPrimaryFg = d.primaryFg
             if (typeof d.primaryContainer === "string" && re.test(d.primaryContainer)) root._dynPrimaryContainer = d.primaryContainer

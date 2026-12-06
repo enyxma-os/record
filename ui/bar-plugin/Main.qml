@@ -36,7 +36,7 @@ Item {
     visible: true
     Layout.fillHeight: root.isGotham
     implicitWidth: pillRect.implicitWidth
-    implicitHeight: root.isGotham ? 34 : 24
+    implicitHeight: root.isGotham ? (parent ? parent.height : 33) : 24
 
     onStatusChanged: _reloadTheme()
     onReplayRunningChanged: _reloadTheme()
@@ -108,6 +108,14 @@ Item {
             try {
                 var d = JSON.parse(String(colorsFile.text() || "").trim() || "{}")
                 var re = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/
+                if (d.preset === "gotham") {
+                    root.isGotham = true
+                    if (typeof d.primary === "string" && re.test(d.primary)) root._gothamAccent = d.primary
+                    return
+                }
+                if (d.preset === "dynamic") {
+                    root.isGotham = false
+                }
                 if (typeof d.primary === "string" && re.test(d.primary)) root._dynPrimary = d.primary
                 if (typeof d.surfaceContainer === "string" && re.test(d.surfaceContainer)) root._dynSurfaceContainer = d.surfaceContainer
                 if (typeof d.surfaceFg === "string" && re.test(d.surfaceFg)) root._dynSurfaceFg = d.surfaceFg
