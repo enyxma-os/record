@@ -9,8 +9,9 @@ Item {
     readonly property string configDir: _xdgConfig + "/enyxma"
     readonly property string hyprColorsPath: _xdgConfig + "/hypr/colors.lua"
 
+    readonly property string _sysLocale: String(Quickshell.env("LC_ALL") || Quickshell.env("LANG") || "en_US.UTF-8").toLowerCase()
     property bool isGotham: false
-    property string lang: "tr"
+    property string lang: _sysLocale.indexOf("tr") === 0 ? "tr" : "en"
     property bool reduceMotion: false
 
     property color _dynPrimary: "#38bdf8"
