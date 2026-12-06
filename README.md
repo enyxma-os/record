@@ -1,4 +1,4 @@
-# Enyxma Record
+# Enyxma Record (`v0.2.0`)
 
 > **Language / Dil:** **English** | [Türkçe](./README.tr.md)
 
@@ -24,7 +24,7 @@ inputs = {
 };
 ```
 
-### NixOS System Module
+### NixOS System Module (Zero-HM Ready)
 
 ```nix
 imports = [
@@ -33,6 +33,8 @@ imports = [
 
 enyxma.record.enable = true;
 ```
+
+Automatically installs the CLI, enables `gpu-screen-recorder`, configures PipeWire `rnnoise_source` (`noiseSuppression.enable`), registers `enyxma-recordd` + `enyxma-record-studio` systemd user services, and links the top-bar plugin (`/etc/xdg/enyxma/plugins/record`) without requiring Home Manager.
 
 ### Home Manager Module
 
@@ -48,16 +50,22 @@ enyxma.record.enable = true;
 
 ```bash
 enyxma-record status [--json]
-enyxma-record start [--target screen|portal|region] [--fps 30|60|120] [--codec h264|hevc|av1] [--mic] [--no-desktop-audio] [--no-denoise] [--copy-path]
+enyxma-record start [--target screen|portal|region] [--output NAME] [--region WxH+X+Y] [--fps 30|60|120] [--codec h264|hevc|av1] [--quality medium|high|very_high|ultra] [--mic] [--no-desktop-audio] [--no-denoise] [--no-cursor] [--quiet-start] [--copy-path] [--file PATH]
 enyxma-record stop
-enyxma-record toggle
+enyxma-record toggle [--target screen|portal|region] [--fps 30|60|120] [--mic]
 enyxma-record pause
 enyxma-record discard
-enyxma-record replay start [--buffer-seconds 60] [--mic]
+enyxma-record panel [toggle|open|close]
+enyxma-record replay start [--output NAME] [--fps 30|60|120] [--buffer-seconds 60] [--no-desktop-audio] [--mic] [--no-denoise]
 enyxma-record replay save
 enyxma-record replay stop
 enyxma-record devices [--json]
 enyxma-record history [--limit 20] [--json]
+enyxma-record delete <path>
+enyxma-record copy <path>
+enyxma-record open-dir
+enyxma-record clear-error
+enyxma-record osd <badge> <text>
 enyxma-record watch
 ```
 

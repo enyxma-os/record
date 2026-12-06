@@ -1,4 +1,4 @@
-# Enyxma Record
+# Enyxma Record (`v0.2.0`)
 
 > **Dil / Language:** [English](./README.md) | **Türkçe**
 
@@ -24,7 +24,7 @@ inputs = {
 };
 ```
 
-### NixOS Sistem Modülü
+### NixOS Sistem Modülü (Home Manager Gerektirmez)
 
 ```nix
 imports = [
@@ -33,6 +33,8 @@ imports = [
 
 enyxma.record.enable = true;
 ```
+
+CLI ikilisini kurar, `gpu-screen-recorder` ve PipeWire `rnnoise_source` (`noiseSuppression.enable`) zincirini açar; ayrıca Home Manager gerektirmeden `enyxma-recordd` ve `enyxma-record-studio` kullanıcı servislerini ve üst çubuk eklentisini (`/etc/xdg/enyxma/plugins/record`) otomatik bağlar.
 
 ### Home Manager Modülü
 
@@ -48,16 +50,22 @@ enyxma.record.enable = true;
 
 ```bash
 enyxma-record status [--json]
-enyxma-record start [--target screen|portal|region] [--fps 30|60|120] [--codec h264|hevc|av1] [--mic] [--no-desktop-audio] [--no-denoise] [--copy-path]
+enyxma-record start [--target screen|portal|region] [--output AD] [--region WxH+X+Y] [--fps 30|60|120] [--codec h264|hevc|av1] [--quality medium|high|very_high|ultra] [--mic] [--no-desktop-audio] [--no-denoise] [--no-cursor] [--quiet-start] [--copy-path] [--file YOL]
 enyxma-record stop
-enyxma-record toggle
+enyxma-record toggle [--target screen|portal|region] [--fps 30|60|120] [--mic]
 enyxma-record pause
 enyxma-record discard
-enyxma-record replay start [--buffer-seconds 60] [--mic]
+enyxma-record panel [toggle|open|close]
+enyxma-record replay start [--output AD] [--fps 30|60|120] [--buffer-seconds 60] [--no-desktop-audio] [--mic] [--no-denoise]
 enyxma-record replay save
 enyxma-record replay stop
 enyxma-record devices [--json]
 enyxma-record history [--limit 20] [--json]
+enyxma-record delete <yol>
+enyxma-record copy <yol>
+enyxma-record open-dir
+enyxma-record clear-error
+enyxma-record osd <rozet> <metin>
 enyxma-record watch
 ```
 
