@@ -1,4 +1,5 @@
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::io::AsRawFd;
 use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -17,6 +18,23 @@ async fn main() {
         std::process::exit(1);
     }
     let _ = std::fs::set_permissions(&rdir, std::fs::Permissions::from_mode(0o700));
+
+    let lock_path = rdir.join("enyxma-recordd.lock");
+    let _lock_file = match std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+    {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("enyxma-recordd: failed to open lock file: {e}");
+            std::process::exit(1);
+        }
+    };
+    if unsafe { libc::flock(_lock_file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        return;
+    }
 
     let sock = socket_path();
     if sock.exists() {
