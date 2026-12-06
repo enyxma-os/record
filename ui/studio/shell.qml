@@ -205,11 +205,11 @@ ShellRoot {
             }
 
             StudioCard {
-                readonly property int targetY: recordTheme.isGotham ? 34 : 48
+                readonly property int targetY: recordTheme.isGotham ? 42 : 48
                 theme: recordTheme
                 ctrl: recordCtrl
                 x: recordTheme.isGotham
-                    ? (studioWin.placeLeft ? 0 : Math.max(0, studioWin.width - width))
+                    ? (studioWin.placeLeft ? 8 : Math.max(8, studioWin.width - width - 8))
                     : (studioWin.placeLeft ? 12 : Math.max(12, studioWin.width - width - 12))
                 y: recordCtrl.isOpen ? targetY : Math.max(0, targetY - 16)
 

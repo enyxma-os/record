@@ -14,7 +14,7 @@ Rectangle {
     radius: theme.radiusPanel
     color: theme.bgPanel
     border.width: 1
-    border.color: theme.borderSubtle
+    border.color: theme.isGotham ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.55) : theme.borderSubtle
     clip: true
 
     // Gotham 2.0 top amber tactical accent line
