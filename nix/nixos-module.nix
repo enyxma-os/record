@@ -14,6 +14,24 @@ in
       description = "Enyxma Record package providing enyxma-recordd, enyxma-record, and enyxma-record-hook.";
     };
 
+    systemd.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Run enyxma-recordd as a systemd user service.";
+    };
+
+    studio.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Run Enyxma Record Quickshell Studio panel service in the background for instant toggle.";
+    };
+
+    barPlugin.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install Enyxma Shell top-bar recording indicator plugin under ~/.config/enyxma/plugins/record.";
+    };
+
     noiseSuppression = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -33,6 +51,39 @@ in
     programs.gpu-screen-recorder.enable = lib.mkDefault true;
 
     environment.systemPackages = [ cfg.package ];
+
+    environment.etc."xdg/enyxma/plugins/record" = lib.mkIf cfg.barPlugin.enable {
+      source = "${cfg.package}/share/enyxma-record/bar-plugin";
+    };
+
+    systemd.user.tmpfiles.rules = lib.mkIf cfg.barPlugin.enable [
+      "d %h/.config/enyxma/plugins 0755 - - -"
+      "L %h/.config/enyxma/plugins/record - - - - /etc/xdg/enyxma/plugins/record"
+    ];
+
+    systemd.user.services.enyxma-recordd = lib.mkIf cfg.systemd.enable {
+      description = "Enyxma Record GPU Screen Recorder Daemon";
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" "pipewire.service" ];
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${cfg.package}/bin/enyxma-recordd";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+    };
+
+    systemd.user.services.enyxma-record-studio = lib.mkIf cfg.studio.enable {
+      description = "Enyxma Record Quickshell Studio Overlay";
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" "enyxma-recordd.service" ];
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${cfg.package}/bin/enyxma-record-studio";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+    };
 
     services.pipewire.extraLadspaPackages = lib.mkIf cfg.noiseSuppression.enable [
       pkgs.rnnoise-plugin.ladspa
