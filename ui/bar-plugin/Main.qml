@@ -11,6 +11,7 @@ Item {
 
     readonly property string _sysLocale: String(Quickshell.env("LC_ALL") || Quickshell.env("LANG") || "en_US.UTF-8").toLowerCase()
     property bool isGotham: false
+    property color _gothamAccent: "#f0b429"
     property string lang: _sysLocale.indexOf("tr") === 0 ? "tr" : "en"
     property bool reduceMotion: false
     property color _dynPrimary: "#38bdf8"
@@ -26,7 +27,7 @@ Item {
 
     readonly property bool isRecording: status === "recording"
     readonly property bool isBusy: status !== "idle"
-    readonly property color accentColor: isGotham ? "#f0b429" : _dynPrimary
+    readonly property color accentColor: isGotham ? _gothamAccent : _dynPrimary
     readonly property color dangerColor: isGotham ? "#e11d48" : _dynDanger
     readonly property color surfaceColor: isGotham ? "#11141c" : _dynSurfaceContainer
     readonly property color textColor: isGotham ? "#e2e8f0" : _dynSurfaceFg
@@ -88,7 +89,12 @@ Item {
         blockLoading: false
         watchChanges: true
         onFileChanged: hyprColorsFile.reload()
-        onLoaded: root.isGotham = /preset\s*=\s*"gotham"/.test(String(hyprColorsFile.text() || ""))
+        onLoaded: {
+            var s = String(hyprColorsFile.text() || "")
+            root.isGotham = /preset\s*=\s*"gotham"/.test(s)
+            var m = s.match(/accent_solid\s*=\s*"(#[0-9a-fA-F]{6})"/)
+            if (m && m[1]) root._gothamAccent = m[1]
+        }
     }
 
     FileView {

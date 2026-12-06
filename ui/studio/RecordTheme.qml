@@ -11,6 +11,7 @@ Item {
 
     readonly property string _sysLocale: String(Quickshell.env("LC_ALL") || Quickshell.env("LANG") || "en_US.UTF-8").toLowerCase()
     property bool isGotham: false
+    property color _gothamAccent: "#f0b429"
     property string lang: _sysLocale.indexOf("tr") === 0 ? "tr" : "en"
     property bool reduceMotion: false
 
@@ -28,16 +29,16 @@ Item {
     readonly property color bgPanel: root.isGotham ? Qt.rgba(0.043, 0.051, 0.071, 0.96) : Qt.rgba(root._dynSurface.r, root._dynSurface.g, root._dynSurface.b, 0.96)
     readonly property color surface1: root.isGotham ? "#11141c" : root._dynSurfaceContainer
     readonly property color surface2: root.isGotham ? "#171b26" : root._dynSurfaceContainerHigh
-    readonly property color accent: root.isGotham ? "#f0b429" : root._dynPrimary
-    readonly property color accentFg: root.isGotham ? "#07080b" : root._dynPrimaryFg
-    readonly property color accentDim: root.isGotham ? "#241e0a" : root._dynPrimaryContainer
+    readonly property color accent: root.isGotham ? root._gothamAccent : root._dynPrimary
+    readonly property color accentFg: root.isGotham ? (root._gothamAccent.toString().toLowerCase() === "#dc2626" ? "#f8fafc" : "#07080b") : root._dynPrimaryFg
+    readonly property color accentDim: root.isGotham ? Qt.rgba(root._gothamAccent.r, root._gothamAccent.g, root._gothamAccent.b, 0.16) : root._dynPrimaryContainer
     readonly property color danger: root.isGotham ? "#e11d48" : root._dynDanger
     readonly property color dangerFg: "#ffffff"
     readonly property color borderSubtle: root.isGotham ? "#222834" : root._dynOutline
     readonly property color textPrimary: root.isGotham ? "#e2e8f0" : root._dynSurfaceFg
     readonly property color textSecondary: root.isGotham ? "#94a3b8" : root._dynSurfaceVariantFg
     readonly property color scrim: Qt.rgba(0, 0, 0, 0.28)
-    readonly property color badgeReady: root.isGotham ? "#f0b429" : "#10b981"
+    readonly property color badgeReady: root.isGotham ? root._gothamAccent : "#10b981"
 
     readonly property int radiusPanel: root.isGotham ? 0 : 14
     readonly property int radiusCard: root.isGotham ? 0 : 10
@@ -59,6 +60,8 @@ Item {
     function _parseHyprColors(raw) {
         var s = String(raw || "")
         root.isGotham = /preset\s*=\s*"gotham"/.test(s)
+        var m = s.match(/accent_solid\s*=\s*"(#[0-9a-fA-F]{6})"/)
+        if (m && m[1]) root._gothamAccent = m[1]
     }
 
     function _parseColors(raw) {
