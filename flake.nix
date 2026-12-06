@@ -109,6 +109,22 @@
       homeManagerModules.default = import ./nix/hm-module.nix {
         inherit defaultPackage;
       };
+
+      checks = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in {
+          ui-contract = pkgs.runCommand "enyxma-record-ui-contract" { } ''
+            test -f ${./ui/bar-plugin/Main.qml}
+            test -f ${./ui/studio/shell.qml}
+            test -f ${./ui/studio/RecordTheme.qml}
+            test -f ${./ui/studio/StudioCard.qml}
+            grep -q 'd.preset === "gotham"' ${./ui/studio/RecordTheme.qml}
+            grep -q 'd.preset === "gotham"' ${./ui/bar-plugin/Main.qml}
+            touch $out
+          '';
+        }
+      );
     };
 }
 
