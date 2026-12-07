@@ -2,6 +2,7 @@
   "id": "record",
   "name": "Enyxma Record",
   "description": "Canlı ekran kaydı sayacı ve hızlı stüdyo kontrol kapsülü",
+  "descriptionEn": "Live screen recording counter and quick studio control capsule",
   "slot": "bar",
   "entry": "Main.qml",
   "defaultEnabled": true
