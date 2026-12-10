@@ -16,7 +16,11 @@
 - `enyxma-record-hook`: `gpu-screen-recorder -sc` tarafından kayıt veya anlık tekrar diske yazıldığında çağrılan geri bildirim ikilisi.
 - **PipeWire RNNoise Zinciri:** Boşta `%0` işlemci tüketen `node.passive = true` ayarlı `rnnoise_source` sanal mikrofonu.
 
-## Hızlı Kurulum — Nix Flake
+## Kurulum Rehberi
+
+Enyxma Record bağımsız bir **Lego parçasıdır**: yalnızca `$XDG_RUNTIME_DIR/enyxma-record/` ve bağlandığında `~/.config/enyxma/plugins/record` yollarını kullanır; herhangi bir Wayland ortamında veya Enyxma Shell ile çakışmadan çalışır.
+
+### Seçenek A: NixOS Flake (Önerilen — Eksik Bağımlılık Yok)
 
 ```nix
 inputs = {
@@ -24,7 +28,7 @@ inputs = {
 };
 ```
 
-### NixOS Sistem Modülü (Home Manager Gerektirmez)
+#### NixOS Sistem Modülü (Home Manager Gerektirmez)
 
 ```nix
 imports = [
@@ -36,7 +40,7 @@ enyxma.record.enable = true;
 
 CLI ikilisini kurar, `gpu-screen-recorder` ve PipeWire `rnnoise_source` (`noiseSuppression.enable`) zincirini açar; ayrıca Home Manager gerektirmeden `enyxma-recordd` ve `enyxma-record-studio` kullanıcı servislerini ve üst çubuk eklentisini (`/etc/xdg/enyxma/plugins/record`) otomatik bağlar.
 
-### Home Manager Modülü
+#### Home Manager Modülü
 
 ```nix
 imports = [
@@ -45,6 +49,35 @@ imports = [
 
 enyxma.record.enable = true;
 ```
+
+### Seçenek B: Bağımsız Kurulum / Diğer Linux Dağıtımları
+
+Herhangi bir Linux dağıtımında dağıtıma özel kurulum betiği olmadan Rust (`cargo`) ile doğrudan derlemek için:
+
+```bash
+# 1. Depoyu klonlayın
+git clone https://codeberg.org/enyxma/record
+cd record
+
+# 2. Zorunlu/isteğe bağlı araçları ve GPU kodlama düğümünü denetleyin (salt-okunur)
+./scripts/doctor.sh
+
+# 3. İkilileri derleyip ~/.cargo/bin dizinine kurun
+cargo install --path .
+```
+
+## Bağımlılıklar
+
+| Araç / Düğüm | Düzey | Görev ve Eksiklik Durumu |
+| :--- | :--- | :--- |
+| `gpu-screen-recorder` | **Zorunlu** | Sıfır kopya GPU ekran yakalama arka ucu |
+| `slurp` | **Zorunlu** | Wayland bölge seçici (`--target region`) |
+| `wl-copy` | **Zorunlu** | Kayıt dosya yolunu panoya kopyalama (`wl-clipboard`) |
+| `flock` | **Zorunlu** | Tekil Stüdyo örneği kilidi (`util-linux`) |
+| `/dev/dri/renderD*` | **Önerilen** | VA-API / NVENC donanım kodlaması için DRM düğümü |
+| `quickshell` | İsteğe Bağlı | Stüdyo arayüz paneli (`enyxma-record-studio`) |
+| `notify-send`, `xdg-open` | İsteğe Bağlı | Masaüstü bildirimleri ve kayıt klasörünü açma |
+| `pactl` veya `pw-cli` | İsteğe Bağlı | PipeWire ses / RNNoise aygıt listeleme |
 
 ## Komut Satırı Kullanımı
 

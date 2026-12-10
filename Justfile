@@ -32,3 +32,6 @@ clippy:
 test:
 	cargo test
 
+doctor:
+	bash scripts/doctor.sh
+
