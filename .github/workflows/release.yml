@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binaries
+        run: cargo build --release --locked
+
+      - name: Package release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME:-dev}"
+          STAGE="enyxma-record-${TAG}-x86_64-linux"
+          mkdir -p "${STAGE}/bin" "${STAGE}/share/enyxma-record"
+          cp target/release/enyxma-record "${STAGE}/bin/"
+          cp target/release/enyxma-recordd "${STAGE}/bin/"
+          cp target/release/enyxma-record-hook "${STAGE}/bin/"
+          cp -r ui/studio ui/bar-plugin "${STAGE}/share/enyxma-record/"
+          cp LICENSE README.md "${STAGE}/"
+          tar -czf "${STAGE}.tar.gz" "${STAGE}"
+          sha256sum "${STAGE}.tar.gz" > SHA256SUMS
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            enyxma-record-*-x86_64-linux.tar.gz
+            SHA256SUMS
+          generate_release_notes: true
