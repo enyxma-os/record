@@ -41,10 +41,10 @@ Prebuilt release binaries will be published on the [Releases](https://codeberg.o
 Only needed if you want to compile locally with Rust:
 
 ```bash
-git clone https://codeberg.org/enyxma/record
-cd record
-./scripts/doctor.sh
-cargo install --path .
+git clone https://codeberg.org/enyxma/record && \
+  cd record && \
+  ./scripts/doctor.sh && \
+  cargo install --path .
 ```
 
 ## Common Usage

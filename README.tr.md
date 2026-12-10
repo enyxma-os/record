@@ -41,10 +41,10 @@ Hazır derlenmiş ikililer [Releases](https://codeberg.org/enyxma/record/release
 Yalnızca Rust ile yerel derleme yapmak isteyen geliştiriciler için:
 
 ```bash
-git clone https://codeberg.org/enyxma/record
-cd record
-./scripts/doctor.sh
-cargo install --path .
+git clone https://codeberg.org/enyxma/record && \
+  cd record && \
+  ./scripts/doctor.sh && \
+  cargo install --path .
 ```
 
 ## Günlük Kullanım

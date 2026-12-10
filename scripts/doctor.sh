@@ -10,10 +10,13 @@ else
   C_OK="" C_WARN="" C_FAIL="" C_DIM="" C_RST=""
 fi
 
+IS_TR=0
+case "${LC_ALL:-${LANG:-}}" in tr*|TR*) IS_TR=1 ;; esac
+t() { if (( IS_TR )); then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+
 FAIL=0
 WARN=0
 MISSING_REQ=()
-MISSING_OPT=()
 
 ok()   { printf '%s[ OK ]%s %-20s %s\n' "$C_OK"   "$C_RST" "$1" "$2"; }
 warn() { printf '%s[WARN]%s %-20s %s\n' "$C_WARN" "$C_RST" "$1" "$2"; WARN=$((WARN + 1)); }
@@ -21,78 +24,58 @@ fail() { printf '%s[FAIL]%s %-20s %s\n' "$C_FAIL" "$C_RST" "$1" "$2"; FAIL=$((FA
 
 check_req() {
   if command -v "$1" >/dev/null 2>&1; then
-    ok "$1" "$2"
+    ok "$1" "$(t "$2" "$3")"
   else
-    fail "$1" "missing; $3"
-    [[ " ${MISSING_REQ[*]} " == *" $4 "* ]] || MISSING_REQ+=("$4")
+    fail "$1" "$(t "eksik; $4" "missing; $5")"
+    [[ " ${MISSING_REQ[*]} " == *" $1 "* ]] || MISSING_REQ+=("$1")
   fi
 }
 
 check_opt() {
   if command -v "$1" >/dev/null 2>&1; then
-    ok "$1" "$2"
+    ok "$1" "$(t "$2" "$3")"
   else
-    warn "$1" "optional; $3"
-    [[ " ${MISSING_OPT[*]} " == *" $4 "* ]] || MISSING_OPT+=("$4")
+    warn "$1" "$(t "isteğe bağlı; $4" "optional; $5")"
   fi
 }
 
-print_install_hint() {
-  local label="$1"; shift
-  local pkgs=("$@")
-  (( ${#pkgs[@]} == 0 )) && return
-  if command -v pacman >/dev/null 2>&1; then
-    printf '  %s (Arch):   sudo pacman -S %s\n' "$label" "${pkgs[*]}"
-  elif command -v dnf >/dev/null 2>&1; then
-    printf '  %s (Fedora): sudo dnf install %s\n' "$label" "${pkgs[*]}"
-  elif command -v apt-get >/dev/null 2>&1; then
-    printf '  %s (Debian): sudo apt install %s\n' "$label" "${pkgs[*]}"
-  elif command -v nix >/dev/null 2>&1; then
-    printf '  %s (Nix):    use nixosModules.default or nix run git+https://codeberg.org/enyxma/record\n' "$label"
-  else
-    printf '  %s packages: %s\n' "$label" "${pkgs[*]}"
-  fi
-}
+printf '%s== %s ==%s\n' "$C_DIM" "$(t "Enyxma Record Teşhis" "Enyxma Record Doctor")" "$C_RST"
 
-printf '%s== Enyxma Record Doctor ==%s\n' "$C_DIM" "$C_RST"
+printf '\n%s\n' "$(t "Zorunlu:" "Required:")"
+check_req gpu-screen-recorder "Sıfır kopya GPU yakalama"  "Zero-copy GPU capture"  "kayıt başlatılamaz"                   "recording fails to start"
+check_req slurp               "Wayland bölge seçici"      "Wayland region picker"  "--target region çalışmaz"             "--target region fails"
+check_req wl-copy             "Wayland pano"              "Wayland clipboard"      "--copy-path ve copy çalışmaz"         "--copy-path and copy subcmd fail"
+check_req flock               "Tekil örnek kilidi"        "Single-instance lock"   "stüdyo kilidi çalışmaz"               "studio lock wrapper fails"
 
-printf '\nRequired:\n'
-check_req gpu-screen-recorder "Zero-copy GPU capture"  "recording fails to start"        gpu-screen-recorder
-check_req slurp               "Wayland region picker"  "--target region fails"           slurp
-check_req wl-copy             "Wayland clipboard"      "--copy-path and copy subcmd fail" wl-clipboard
-check_req flock               "Single-instance lock"   "studio lock wrapper fails"       util-linux
-
-printf '\nOptional:\n'
-check_opt enyxma-record  "CLI binary in PATH"    "install via Nix, release binary, or cargo" enyxma-record
-check_opt enyxma-recordd "Daemon binary in PATH" "background capture daemon missing"         enyxma-record
-check_opt quickshell     "Studio overlay UI"     "enyxma-record panel will not open"         quickshell
-check_opt notify-send    "Desktop notifications" "saved alerts skipped"                      libnotify
-check_opt xdg-open       "Open output folder"    "open-dir subcommand fails"                 xdg-utils
+printf '\n%s\n' "$(t "İsteğe bağlı:" "Optional:")"
+check_opt enyxma-record  "CLI ikilisi PATH içinde"    "CLI binary in PATH"    "Nix, Releases veya cargo ile kurun"   "install via Nix, Releases, or cargo"
+check_opt enyxma-recordd "Servis ikilisi PATH içinde" "Daemon binary in PATH" "arka plan kayıt servisi yok"          "background capture daemon missing"
+check_opt quickshell     "Stüdyo arayüzü"             "Studio overlay UI"     "enyxma-record panel açılmaz"          "enyxma-record panel will not open"
+check_opt notify-send    "Masaüstü bildirimleri"      "Desktop notifications" "kayıt bildirimleri atlanır"           "saved alerts skipped"
+check_opt xdg-open       "Kayıt klasörünü aç"         "Open output folder"    "open-dir komutu çalışmaz"             "open-dir subcommand fails"
 if command -v pactl >/dev/null 2>&1 || command -v pw-cli >/dev/null 2>&1; then
-  ok "pipewire-tools" "audio device listing available"
+  ok "pipewire-tools" "$(t "ses aygıtı listeleme hazır" "audio device listing available")"
 else
-  warn "pipewire-tools" "optional; devices subcommand cannot list audio sources"
-  MISSING_OPT+=(pipewire-utils)
+  warn "pipewire-tools" "$(t "isteğe bağlı; devices ses kaynaklarını listeleyemez" "optional; devices cannot list audio sources")"
 fi
 
-printf '\nHardware & Session:\n'
+printf '\n%s\n' "$(t "Donanım ve Oturum:" "Hardware & Session:")"
 if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
-  ok "gpu-render" "DRM render node found under /dev/dri"
+  ok "gpu-render" "$(t "/dev/dri altında DRM düğümü bulundu" "DRM render node found under /dev/dri")"
 else
-  warn "gpu-render" "no /dev/dri/renderD* node; hardware encode unavailable"
+  warn "gpu-render" "$(t "/dev/dri/renderD* yok; donanım kodlaması kapalı" "no /dev/dri/renderD* node; hardware encode unavailable")"
 fi
 
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
-  ok "session" "Wayland active: ${WAYLAND_DISPLAY}"
+  ok "session" "$(t "Wayland aktif: ${WAYLAND_DISPLAY}" "Wayland active: ${WAYLAND_DISPLAY}")"
 else
-  warn "session" "WAYLAND_DISPLAY not set"
+  warn "session" "$(t "WAYLAND_DISPLAY tanımlı değil" "WAYLAND_DISPLAY not set")"
 fi
 
-printf '\nSummary: %d failed, %d warnings.\n' "$FAIL" "$WARN"
-if (( ${#MISSING_REQ[@]} > 0 || ${#MISSING_OPT[@]} > 0 )); then
-  printf '\nSuggested next step (read-only hint; nothing was installed):\n'
-  print_install_hint "Required" "${MISSING_REQ[@]}"
-  print_install_hint "Optional" "${MISSING_OPT[@]}"
+printf '\n%s\n' "$(t "Özet: $FAIL eksik zorunlu, $WARN uyarı." "Summary: $FAIL failed, $WARN warnings.")"
+if (( ${#MISSING_REQ[@]} > 0 )); then
+  printf '%s %s\n' "$(t "Eksik zorunlu araçlar:" "Missing required tools:")" "${MISSING_REQ[*]}"
+  printf '%s\n' "$(t "Not: gpu-screen-recorder Fedora'da COPR/Flatpak, Arch'ta AUR veya NixOS Flake ile kurulur." "Note: gpu-screen-recorder may require COPR/Flatpak on Fedora, AUR on Arch, or the NixOS Flake.")"
 fi
 
 (( FAIL == 0 ))
