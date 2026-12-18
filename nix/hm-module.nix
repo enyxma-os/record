@@ -81,7 +81,9 @@ in
       Unit = {
         Description = "Enyxma Record Quickshell Studio Overlay";
         PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" "enyxma-recordd.service" ];
+        After = [ "graphical-session.target" "wayland-wm.service" "enyxma-recordd.service" ];
+        StartLimitIntervalSec = 60;
+        StartLimitBurst = 5;
       };
       Service = {
         ExecStart = "${cfg.package}/bin/enyxma-record-studio";

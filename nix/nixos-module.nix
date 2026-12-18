@@ -58,7 +58,7 @@ in
 
     systemd.user.tmpfiles.rules = lib.mkIf cfg.barPlugin.enable [
       "d %h/.config/enyxma/plugins 0755 - - -"
-      "L %h/.config/enyxma/plugins/record - - - - /etc/xdg/enyxma/plugins/record"
+      "L+ %h/.config/enyxma/plugins/record - - - - /etc/xdg/enyxma/plugins/record"
     ];
 
     systemd.user.services.enyxma-recordd = lib.mkIf cfg.systemd.enable {
@@ -76,8 +76,12 @@ in
     systemd.user.services.enyxma-record-studio = lib.mkIf cfg.studio.enable {
       description = "Enyxma Record Quickshell Studio Overlay";
       partOf = [ "graphical-session.target" ];
-      after = [ "graphical-session.target" "enyxma-recordd.service" ];
+      after = [ "graphical-session.target" "wayland-wm.service" "enyxma-recordd.service" ];
       wantedBy = [ "graphical-session.target" ];
+      unitConfig = {
+        StartLimitIntervalSec = 60;
+        StartLimitBurst = 5;
+      };
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/enyxma-record-studio";
         Restart = "on-failure";

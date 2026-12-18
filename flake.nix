@@ -21,6 +21,7 @@
           pkgs = import nixpkgs { inherit system; };
           qsPkg = quickshell.packages.${system}.default;
           runtimePath = pkgs.lib.makeBinPath [
+            pkgs.coreutils
             pkgs.gpu-screen-recorder
             pkgs.slurp
             pkgs.libnotify
@@ -56,13 +57,15 @@
               EOF
               chmod +x "$out/bin/enyxma-record-studio"
 
-              for binName in enyxma-recordd enyxma-record enyxma-record-hook enyxma-record-studio; do
+              for binName in enyxma-recordd enyxma-record-hook enyxma-record-studio; do
                 wrapProgram "$out/bin/$binName" \
                   --prefix PATH : "$out/bin:/run/wrappers/bin:/run/current-system/sw/bin" \
                   --suffix PATH : "${runtimePath}"
               done
 
               wrapProgram "$out/bin/enyxma-record" \
+                --prefix PATH : "$out/bin:/run/wrappers/bin:/run/current-system/sw/bin" \
+                --suffix PATH : "${runtimePath}" \
                 --set ENYXMA_RECORD_STUDIO_QML "$out/share/enyxma-record/studio/shell.qml"
             '';
 
