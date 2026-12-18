@@ -162,7 +162,7 @@ Item {
             if (typeof d.copy_path === "boolean") root.copyPath = d.copy_path
             if (typeof d.show_reticle === "boolean") root.showReticle = d.show_reticle
             if (typeof d.show_osd === "boolean") root.showOsd = d.show_osd
-            if (typeof d.countdown_secs === "number") root.countdownSecs = d.countdown_secs === 3 ? 3 : 0
+            if (typeof d.countdown_secs === "number") root.countdownSecs = Math.max(0, Math.min(10, Math.round(d.countdown_secs)))
             if (typeof d.replay_seconds === "number" && d.replay_seconds >= 5) root.replaySeconds = Math.round(d.replay_seconds)
             if (typeof d.recordings_dir === "string") root.recordingsDir = d.recordings_dir
         } catch (e) {

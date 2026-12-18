@@ -138,6 +138,13 @@ impl RecordEngine {
             .filter(|s| !s.trim().is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| rec_dir.join(format!("enyxma_rec_{stamp}.mp4")));
+        if let Some(parent) = output_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            if let Err(e) = fs::create_dir_all(parent) {
+                return Response::Error {
+                    message: format!("Failed to create output directory: {e}"),
+                };
+            }
+        }
 
         let need_audio = opts.desktop_audio || opts.mic_audio;
         let need_monitor_probe = matches!(&opts.target, CaptureTarget::Screen { output } if output.as_deref().is_none_or(|s| s.trim().is_empty()));
@@ -757,6 +764,19 @@ impl RecordEngine {
         if let Some(pid) = replay_pid {
             send_posix_signal(pid, libc::SIGINT);
         }
+        // MP4 dosyasinin duzgun kapatilmasi icin en fazla 3 sn bekle
+        let pids: Vec<u32> = [active_pid, replay_pid].into_iter().flatten().collect();
+        if !pids.is_empty() {
+            for _ in 0..30 {
+                let any_alive = pids
+                    .iter()
+                    .any(|&p| unsafe { libc::kill(p as libc::pid_t, 0) } == 0);
+                if !any_alive {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        }
     }
 }
 
@@ -767,9 +787,16 @@ pub fn build_gsr_record_args(
     hook_bin: &Path,
     output_file: &Path,
 ) -> Vec<String> {
-    let mut args = vec![
-        "-w".to_string(),
-        w_arg.to_string(),
+    let mut args = match &opts.target {
+        CaptureTarget::Region { geometry } => vec![
+            "-w".to_string(),
+            "region".to_string(),
+            "-region".to_string(),
+            geometry.clone(),
+        ],
+        _ => vec!["-w".to_string(), w_arg.to_string()],
+    };
+    args.extend([
         "-f".to_string(),
         opts.fps.to_string(),
         "-k".to_string(),
@@ -784,7 +811,7 @@ pub fn build_gsr_record_args(
         "limited".to_string(),
         "-cursor".to_string(),
         if opts.cursor { "yes" } else { "no" }.to_string(),
-    ];
+    ]);
     if let Some(audio) = audio_spec {
         args.push("-a".to_string());
         args.push(audio.to_string());
@@ -1001,7 +1028,8 @@ mod tests {
             Path::new("/usr/bin/enyxma-record-hook"),
             Path::new("/tmp/out.mp4"),
         );
-        assert!(args.windows(2).any(|w| w == ["-w", "640x480+10+20"]));
+        assert!(args.windows(2).any(|w| w == ["-w", "region"]));
+        assert!(args.windows(2).any(|w| w == ["-region", "640x480+10+20"]));
         assert!(args
             .windows(2)
             .any(|w| w == ["-a", "default_output|rnnoise_source"]));

@@ -268,6 +268,8 @@ Rectangle {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
+                            enabled: ctrl.status !== "saving"
+                            opacity: ctrl.status === "saving" ? 0.45 : 1.0
 
                             Rectangle {
                                 Layout.fillWidth: true
