@@ -90,10 +90,13 @@ impl RecordEngine {
         snapshot_from_inner(&guard)
     }
 
-    pub async fn tick_if_recording(&self) {
+    pub async fn tick_if_recording(&self) -> bool {
         let guard = self.inner.lock().await;
         if guard.status == RecordingStatus::Recording {
             let _ = self.tx.send(snapshot_from_inner(&guard));
+            true
+        } else {
+            false
         }
     }
 
@@ -518,6 +521,8 @@ impl RecordEngine {
         }
         if opts.buffer_seconds < 2 {
             opts.buffer_seconds = 60;
+        } else if opts.buffer_seconds > 300 {
+            opts.buffer_seconds = 300;
         }
 
         let cfg = load_user_config();

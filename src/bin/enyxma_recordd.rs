@@ -10,7 +10,7 @@ use enyxma_record::config::{runtime_dir, socket_path};
 use enyxma_record::engine::RecordEngine;
 use enyxma_record::protocol::{Request, Response};
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     let rdir = runtime_dir();
     if let Err(e) = std::fs::create_dir_all(&rdir) {
@@ -57,10 +57,16 @@ async fn main() {
 
     let ticker_engine = engine.clone();
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_millis(500));
+        let mut rx = ticker_engine.subscribe();
         loop {
-            interval.tick().await;
-            ticker_engine.tick_if_recording().await;
+            if ticker_engine.tick_if_recording().await {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            } else {
+                // Boşta iken sıfır CPU uyanması: yeni bir kayıt durumu gelene kadar uyu
+                if rx.recv().await.is_err() {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+            }
         }
     });
 
