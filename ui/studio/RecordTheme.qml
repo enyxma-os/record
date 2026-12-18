@@ -37,7 +37,6 @@ Item {
     readonly property color borderSubtle: root.isGotham ? "#222834" : root._dynOutline
     readonly property color textPrimary: root.isGotham ? "#e2e8f0" : root._dynSurfaceFg
     readonly property color textSecondary: root.isGotham ? "#94a3b8" : root._dynSurfaceVariantFg
-    readonly property color scrim: Qt.rgba(0, 0, 0, 0.28)
     readonly property color badgeReady: root.isGotham ? root._gothamAccent : "#10b981"
 
     readonly property int radiusPanel: root.isGotham ? 0 : 14

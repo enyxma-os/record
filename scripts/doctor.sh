@@ -53,11 +53,7 @@ check_opt enyxma-recordd "Servis ikilisi PATH içinde" "Daemon binary in PATH" "
 check_opt quickshell     "Stüdyo arayüzü"             "Studio overlay UI"     "enyxma-record panel açılmaz"          "enyxma-record panel will not open"
 check_opt notify-send    "Masaüstü bildirimleri"      "Desktop notifications" "kayıt bildirimleri atlanır"           "saved alerts skipped"
 check_opt xdg-open       "Kayıt klasörünü aç"         "Open output folder"    "open-dir komutu çalışmaz"             "open-dir subcommand fails"
-if command -v pactl >/dev/null 2>&1 || command -v pw-cli >/dev/null 2>&1; then
-  ok "pipewire-tools" "$(t "ses aygıtı listeleme hazır" "audio device listing available")"
-else
-  warn "pipewire-tools" "$(t "isteğe bağlı; devices ses kaynaklarını listeleyemez" "optional; devices cannot list audio sources")"
-fi
+check_opt hyprctl        "Hyprland pencere/monitör sorgusu" "Hyprland window/monitor query" "pencere listeleme ve odak monitör atlanır" "window listing and focused monitor skipped"
 
 printf '\n%s\n' "$(t "Donanım ve Oturum:" "Hardware & Session:")"
 if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
