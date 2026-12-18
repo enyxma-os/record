@@ -937,7 +937,11 @@ fn save_history(list: &[HistoryEntry]) {
     let sdir = state_dir();
     let _ = fs::create_dir_all(&sdir);
     if let Ok(json) = serde_json::to_string_pretty(list) {
-        let _ = fs::write(history_path(), json);
+        let target = history_path();
+        let tmp = target.with_extension("json.tmp");
+        if fs::write(&tmp, json).is_ok() {
+            let _ = fs::rename(&tmp, &target);
+        }
     }
 }
 

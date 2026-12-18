@@ -51,7 +51,7 @@
               #!/usr/bin/env bash
               set -euo pipefail
               unset QS_CONFIG_PATH
-              lock="\''${XDG_RUNTIME_DIR:-/tmp}/enyxma-record-studio.lock"
+              lock="\''${XDG_RUNTIME_DIR:-/tmp}/enyxma-record-studio-\$(id -u).lock"
               exec ${pkgs.util-linux}/bin/flock --close -n "\$lock" ${qsPkg}/bin/quickshell -p "$out/share/enyxma-record/studio/shell.qml" "\$@"
               EOF
               chmod +x "$out/bin/enyxma-record-studio"
