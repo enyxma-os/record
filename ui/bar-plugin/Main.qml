@@ -211,7 +211,7 @@ Item {
 
             Text {
                 text: {
-                    if (root.status === "saving") return root.lang === "en" ? "SAVING" : "KAYIT"
+                    if (root.status === "saving") return root.lang === "en" ? "SAVING" : "KAYDEDİLİYOR"
                     if (root.isBusy) return root.formatDuration(root.elapsedMs)
                     if (root.replayRunning) return root.replayBufferSeconds + "s"
                     return root.lang === "en" ? "REC" : "KAYIT"

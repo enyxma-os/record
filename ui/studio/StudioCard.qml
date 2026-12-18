@@ -1132,7 +1132,7 @@ Rectangle {
                         ? theme.t("ALAN SEÇ VE KAYDET", "SELECT AREA & RECORD")
                         : theme.t("KAYDI BAŞLAT", "START RECORDING"))
                     color: theme.accentFg
-                    font.family: theme.fontHeader
+                    font.family: theme.fontMono
                     font.pixelSize: 12
                     font.bold: true
                 }
