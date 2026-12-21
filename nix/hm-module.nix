@@ -24,8 +24,8 @@ in
 
     studio.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
-      description = "Run Enyxma Record Quickshell Studio panel service in the background for instant toggle.";
+      default = false;
+      description = "Keep Enyxma Record Quickshell Studio panel resident in RAM at idle (false = on-demand launch with 0 MB idle RAM).";
     };
 
     barPlugin.enable = lib.mkOption {

@@ -6,6 +6,21 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
 
+    // On-demand acildiginda panel kapali ve kayit bosta iken 5 sn sonra bellekten cik
+    readonly property bool onDemandMode: Quickshell.env("ENYXMA_RECORD_OPEN_ON_START") === "1"
+
+    Timer {
+        id: idleExitTimer
+        interval: 5000
+        repeat: false
+        running: root.onDemandMode
+            && !recordCtrl.isOpen
+            && recordCtrl.countdownValue === 0
+            && !recordCtrl.osdVisible
+            && recordCtrl.status === "idle"
+        onTriggered: Qt.quit()
+    }
+
     RecordTheme {
         id: recordTheme
     }
