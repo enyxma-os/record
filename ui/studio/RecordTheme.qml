@@ -10,8 +10,9 @@ Item {
     readonly property string hyprColorsPath: _xdgConfig + "/hypr/colors.lua"
 
     readonly property string _sysLocale: String(Quickshell.env("LC_ALL") || Quickshell.env("LANG") || "en_US.UTF-8").toLowerCase()
-    property bool isGotham: false
-    property color _gothamAccent: "#f0b429"
+    property bool isSolid: false
+    property color _solidAccent: "#f0b429"
+    property color _solidAccentFg: "#07080b"
     property string lang: _sysLocale.indexOf("tr") === 0 ? "tr" : "en"
     property bool reduceMotion: false
 
@@ -26,24 +27,24 @@ Item {
     property color _dynOutline: "#3a4356"
     property color _dynDanger: "#f43f5e"
 
-    readonly property color bgPanel: root.isGotham ? Qt.rgba(0.043, 0.051, 0.071, 0.96) : Qt.rgba(root._dynSurface.r, root._dynSurface.g, root._dynSurface.b, 0.96)
-    readonly property color surface1: root.isGotham ? "#11141c" : root._dynSurfaceContainer
-    readonly property color surface2: root.isGotham ? "#171b26" : root._dynSurfaceContainerHigh
-    readonly property color accent: root.isGotham ? root._gothamAccent : root._dynPrimary
-    readonly property color accentFg: root.isGotham ? (root._gothamAccent.toString().toLowerCase() === "#dc2626" ? "#f8fafc" : "#07080b") : root._dynPrimaryFg
-    readonly property color accentDim: root.isGotham ? Qt.rgba(root._gothamAccent.r, root._gothamAccent.g, root._gothamAccent.b, 0.16) : root._dynPrimaryContainer
-    readonly property color danger: root.isGotham ? "#e11d48" : root._dynDanger
+    readonly property color bgPanel: root.isSolid ? Qt.rgba(0.043, 0.051, 0.071, 0.96) : Qt.rgba(root._dynSurface.r, root._dynSurface.g, root._dynSurface.b, 0.96)
+    readonly property color surface1: root.isSolid ? "#11141c" : root._dynSurfaceContainer
+    readonly property color surface2: root.isSolid ? "#171b26" : root._dynSurfaceContainerHigh
+    readonly property color accent: root.isSolid ? root._solidAccent : root._dynPrimary
+    readonly property color accentFg: root.isSolid ? root._solidAccentFg : root._dynPrimaryFg
+    readonly property color accentDim: root.isSolid ? Qt.rgba(root._solidAccent.r, root._solidAccent.g, root._solidAccent.b, 0.16) : root._dynPrimaryContainer
+    readonly property color danger: root.isSolid ? "#e11d48" : root._dynDanger
     readonly property color dangerFg: "#ffffff"
-    readonly property color borderSubtle: root.isGotham ? "#222834" : root._dynOutline
-    readonly property color textPrimary: root.isGotham ? "#e2e8f0" : root._dynSurfaceFg
-    readonly property color textSecondary: root.isGotham ? "#94a3b8" : root._dynSurfaceVariantFg
-    readonly property color badgeReady: root.isGotham ? root._gothamAccent : "#10b981"
+    readonly property color borderSubtle: root.isSolid ? "#222834" : root._dynOutline
+    readonly property color textPrimary: root.isSolid ? "#e2e8f0" : root._dynSurfaceFg
+    readonly property color textSecondary: root.isSolid ? "#94a3b8" : root._dynSurfaceVariantFg
+    readonly property color badgeReady: root.isSolid ? root._solidAccent : "#10b981"
 
-    readonly property int radiusPanel: root.isGotham ? 0 : 14
-    readonly property int radiusCard: root.isGotham ? 0 : 10
-    readonly property int radiusBtn: root.isGotham ? 0 : 8
-    readonly property string fontHeader: root.isGotham ? "Orbitron" : "Inter"
-    readonly property string fontBody: root.isGotham ? "JetBrainsMono Nerd Font" : "Inter"
+    readonly property int radiusPanel: root.isSolid ? 0 : 14
+    readonly property int radiusCard: root.isSolid ? 0 : 10
+    readonly property int radiusBtn: root.isSolid ? 0 : 8
+    readonly property string fontHeader: root.isSolid ? "Orbitron" : "Inter"
+    readonly property string fontBody: root.isSolid ? "JetBrainsMono Nerd Font" : "Inter"
     readonly property string fontMono: "JetBrainsMono Nerd Font"
 
     function t(trText, enText) {
@@ -58,9 +59,13 @@ Item {
 
     function _parseHyprColors(raw) {
         var s = String(raw || "")
-        root.isGotham = /preset\s*=\s*"gotham"/.test(s)
+        if (/style_profile\s*=\s*"(solid|sharp)"/.test(s) || /preset\s*=\s*"gotham"/.test(s)) {
+            root.isSolid = true
+        } else if (/style_profile\s*=\s*"(glass|rounded)"/.test(s) || /preset\s*=\s*"dynamic"/.test(s)) {
+            root.isSolid = false
+        }
         var m = s.match(/accent_solid\s*=\s*"(#[0-9a-fA-F]{6})"/)
-        if (m && m[1]) root._gothamAccent = m[1]
+        if (m && m[1]) root._solidAccent = m[1]
     }
 
     function _parseColors(raw) {
@@ -70,16 +75,19 @@ Item {
             var d = JSON.parse(s)
             if (!d || typeof d !== "object") return
             var re = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/
-            if (d.preset === "gotham") {
-                root.isGotham = true
-                if (typeof d.primary === "string" && re.test(d.primary)) root._gothamAccent = d.primary
-                return
+            if (d.styleProfile === "solid" || d.styleProfile === "sharp" || d.preset === "gotham") {
+                root.isSolid = true
+            } else if (d.styleProfile === "glass" || d.styleProfile === "rounded" || d.preset === "dynamic") {
+                root.isSolid = false
             }
-            if (d.preset === "dynamic") {
-                root.isGotham = false
+            if (typeof d.primary === "string" && re.test(d.primary)) {
+                root._dynPrimary = d.primary
+                root._solidAccent = d.primary
             }
-            if (typeof d.primary === "string" && re.test(d.primary)) root._dynPrimary = d.primary
-            if (typeof d.primaryFg === "string" && re.test(d.primaryFg)) root._dynPrimaryFg = d.primaryFg
+            if (typeof d.primaryFg === "string" && re.test(d.primaryFg)) {
+                root._dynPrimaryFg = d.primaryFg
+                root._solidAccentFg = d.primaryFg
+            }
             if (typeof d.primaryContainer === "string" && re.test(d.primaryContainer)) root._dynPrimaryContainer = d.primaryContainer
             if (typeof d.surface === "string" && re.test(d.surface)) root._dynSurface = d.surface
             if (typeof d.surfaceContainer === "string" && re.test(d.surfaceContainer)) root._dynSurfaceContainer = d.surfaceContainer
@@ -101,6 +109,8 @@ Item {
             if (!d || typeof d !== "object") return
             if (d.language === "en" || d.language === "tr") root.lang = d.language
             if (typeof d.reduceMotion === "boolean") root.reduceMotion = d.reduceMotion
+            if (d.styleProfile === "solid" || d.styleProfile === "sharp") root.isSolid = true
+            else if (d.styleProfile === "glass" || d.styleProfile === "rounded") root.isSolid = false
         } catch (e) {
             console.warn("RecordTheme: settings.json parse error", e)
         }

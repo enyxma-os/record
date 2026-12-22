@@ -14,12 +14,12 @@ Rectangle {
     radius: theme.radiusPanel
     color: theme.bgPanel
     border.width: 1
-    border.color: theme.isGotham ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.55) : theme.borderSubtle
+    border.color: theme.borderSubtle
     clip: true
 
-    // Gotham 2.0 top amber tactical accent line
+    // Solid profil üst 2px vurgu hattı
     Rectangle {
-        visible: theme.isGotham
+        visible: theme.isSolid
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: 2
         color: theme.accent
@@ -112,7 +112,7 @@ Rectangle {
             Rectangle {
                 implicitWidth: 36
                 implicitHeight: 20
-                radius: theme.isGotham ? 0 : 10
+                radius: theme.isSolid ? 0 : 10
                 color: trow.checked ? theme.accent : theme.bgPanel
                 border.width: 1
                 border.color: trow.checked ? theme.accent : theme.borderSubtle
@@ -120,7 +120,7 @@ Rectangle {
                 Rectangle {
                     width: 14
                     height: 14
-                    radius: theme.isGotham ? 0 : 7
+                    radius: theme.isSolid ? 0 : 7
                     y: 2
                     x: trow.checked ? 19 : 3
                     color: trow.checked ? theme.accentFg : theme.textSecondary
@@ -145,7 +145,7 @@ Rectangle {
         anchors {
             fill: parent
             margins: 14
-            topMargin: theme.isGotham ? 16 : 14
+            topMargin: theme.isSolid ? 16 : 14
         }
         spacing: 10
 
@@ -158,12 +158,12 @@ Rectangle {
             Rectangle {
                 width: 8
                 height: 8
-                radius: theme.isGotham ? 0 : 4
+                radius: theme.isSolid ? 0 : 4
                 color: ctrl.status === "recording" ? theme.danger : (ctrl.status === "paused" ? theme.accent : theme.badgeReady)
             }
 
             Text {
-                text: theme.isGotham ? "ENYXMA // RECORD" : "Enyxma Record"
+                text: theme.isSolid ? "ENYXMA // RECORD" : "Enyxma Record"
                 color: theme.textPrimary
                 font.family: theme.fontHeader
                 font.pixelSize: 14

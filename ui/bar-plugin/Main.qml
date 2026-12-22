@@ -10,8 +10,8 @@ Item {
     readonly property string _configDir: _xdgConfig + "/enyxma"
 
     readonly property string _sysLocale: String(Quickshell.env("LC_ALL") || Quickshell.env("LANG") || "en_US.UTF-8").toLowerCase()
-    property bool isGotham: false
-    property color _gothamAccent: "#f0b429"
+    property bool isSolid: false
+    property color _solidAccent: "#f0b429"
     property string lang: _sysLocale.indexOf("tr") === 0 ? "tr" : "en"
     property bool reduceMotion: false
     property color _dynPrimary: "#38bdf8"
@@ -27,16 +27,16 @@ Item {
 
     readonly property bool isRecording: status === "recording"
     readonly property bool isBusy: status !== "idle"
-    readonly property color accentColor: isGotham ? _gothamAccent : _dynPrimary
-    readonly property color dangerColor: isGotham ? "#e11d48" : _dynDanger
-    readonly property color surfaceColor: isGotham ? "#11141c" : _dynSurfaceContainer
-    readonly property color textColor: isGotham ? "#e2e8f0" : _dynSurfaceFg
-    readonly property color outlineColor: isGotham ? "#222834" : _dynOutline
+    readonly property color accentColor: isSolid ? _solidAccent : _dynPrimary
+    readonly property color dangerColor: isSolid ? "#e11d48" : _dynDanger
+    readonly property color surfaceColor: isSolid ? "#11141c" : _dynSurfaceContainer
+    readonly property color textColor: isSolid ? "#e2e8f0" : _dynSurfaceFg
+    readonly property color outlineColor: isSolid ? "#222834" : _dynOutline
 
     visible: true
-    Layout.fillHeight: root.isGotham
+    Layout.fillHeight: root.isSolid
     implicitWidth: pillRect.implicitWidth
-    implicitHeight: root.isGotham ? (parent ? parent.height : 33) : 24
+    implicitHeight: root.isSolid ? 33 : 24
 
     onStatusChanged: _reloadTheme()
     onReplayRunningChanged: _reloadTheme()
@@ -91,9 +91,13 @@ Item {
         onFileChanged: hyprColorsFile.reload()
         onLoaded: {
             var s = String(hyprColorsFile.text() || "")
-            root.isGotham = /preset\s*=\s*"gotham"/.test(s)
+            if (/style_profile\s*=\s*"(solid|sharp)"/.test(s) || /preset\s*=\s*"gotham"/.test(s)) {
+                root.isSolid = true
+            } else if (/style_profile\s*=\s*"(glass|rounded)"/.test(s) || /preset\s*=\s*"dynamic"/.test(s)) {
+                root.isSolid = false
+            }
             var m = s.match(/accent_solid\s*=\s*"(#[0-9a-fA-F]{6})"/)
-            if (m && m[1]) root._gothamAccent = m[1]
+            if (m && m[1]) root._solidAccent = m[1]
         }
     }
 
@@ -108,15 +112,15 @@ Item {
             try {
                 var d = JSON.parse(String(colorsFile.text() || "").trim() || "{}")
                 var re = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/
-                if (d.preset === "gotham") {
-                    root.isGotham = true
-                    if (typeof d.primary === "string" && re.test(d.primary)) root._gothamAccent = d.primary
-                    return
+                if (d.styleProfile === "solid" || d.styleProfile === "sharp" || d.preset === "gotham") {
+                    root.isSolid = true
+                } else if (d.styleProfile === "glass" || d.styleProfile === "rounded" || d.preset === "dynamic") {
+                    root.isSolid = false
                 }
-                if (d.preset === "dynamic") {
-                    root.isGotham = false
+                if (typeof d.primary === "string" && re.test(d.primary)) {
+                    root._dynPrimary = d.primary
+                    root._solidAccent = d.primary
                 }
-                if (typeof d.primary === "string" && re.test(d.primary)) root._dynPrimary = d.primary
                 if (typeof d.surfaceContainer === "string" && re.test(d.surfaceContainer)) root._dynSurfaceContainer = d.surfaceContainer
                 if (typeof d.surfaceFg === "string" && re.test(d.surfaceFg)) root._dynSurfaceFg = d.surfaceFg
                 if (typeof d.outline === "string" && re.test(d.outline)) root._dynOutline = d.outline
@@ -137,6 +141,8 @@ Item {
                 var d = JSON.parse(String(settingsFile.text() || "").trim() || "{}")
                 if (d.language === "en" || d.language === "tr") root.lang = d.language
                 if (typeof d.reduceMotion === "boolean") root.reduceMotion = d.reduceMotion
+                if (d.styleProfile === "solid" || d.styleProfile === "sharp") root.isSolid = true
+                else if (d.styleProfile === "glass" || d.styleProfile === "rounded") root.isSolid = false
             } catch (e) {}
         }
     }
@@ -161,20 +167,20 @@ Item {
 
     Rectangle {
         id: pillRect
-        y: root.isGotham ? 0 : Math.round((parent.height - height) / 2)
-        implicitWidth: row.implicitWidth + (root.isGotham ? 16 : 14)
-        height: root.isGotham && parent ? parent.height : 24
-        radius: root.isGotham ? 0 : 12
-        color: root.isGotham
+        y: root.isSolid ? 0 : Math.round((parent.height - height) / 2)
+        implicitWidth: row.implicitWidth + (root.isSolid ? 16 : 14)
+        height: root.isSolid && parent ? parent.height : 24
+        radius: root.isSolid ? 0 : 12
+        color: root.isSolid
             ? (root.isBusy ? Qt.rgba(0.15, 0.18, 0.25, 0.90) : (ma.containsMouse ? Qt.rgba(0.12, 0.14, 0.20, 0.78) : "transparent"))
             : (ma.containsMouse ? Qt.lighter(root.surfaceColor, 1.18) : root.surfaceColor)
-        border.width: root.isGotham ? 0 : 1
+        border.width: root.isSolid ? 0 : 1
         border.color: root.isRecording
             ? root.dangerColor
             : (root.status === "paused" || root.status === "saving" || root.replayRunning ? root.accentColor : root.outlineColor)
 
         Rectangle {
-            visible: root.isGotham && (root.isBusy || root.replayRunning)
+            visible: root.isSolid && (root.isBusy || root.replayRunning)
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 2
             color: root.isRecording ? root.dangerColor : root.accentColor
@@ -189,7 +195,7 @@ Item {
                 visible: root.isRecording || (root.status === "idle" && !root.replayRunning)
                 width: 7
                 height: 7
-                radius: root.isGotham ? 0 : 4
+                radius: root.isSolid ? 0 : 4
                 color: root.isRecording ? root.dangerColor : root.accentColor
 
                 SequentialAnimation on opacity {

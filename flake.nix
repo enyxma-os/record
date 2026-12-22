@@ -122,8 +122,8 @@
             test -f ${./ui/studio/shell.qml}
             test -f ${./ui/studio/RecordTheme.qml}
             test -f ${./ui/studio/StudioCard.qml}
-            grep -q 'd.preset === "gotham"' ${./ui/studio/RecordTheme.qml}
-            grep -q 'd.preset === "gotham"' ${./ui/bar-plugin/Main.qml}
+            grep -q 'd.styleProfile === "solid"' ${./ui/studio/RecordTheme.qml}
+            grep -q 'd.styleProfile === "solid"' ${./ui/bar-plugin/Main.qml}
             touch $out
           '';
         }
