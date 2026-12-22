@@ -34,7 +34,7 @@
         {
           default = pkgs.rustPlatform.buildRustPackage {
             pname = "enyxma-record";
-            version = "0.2.2";
+            version = "0.3.1";
             src = ./.;
 
             cargoLock = {
