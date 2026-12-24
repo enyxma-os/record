@@ -64,6 +64,7 @@ in
       Unit = {
         Description = "Enyxma Record GPU Screen Recorder Daemon";
         PartOf = [ "graphical-session.target" ];
+        Requisite = [ "graphical-session.target" ];
         After = [ "graphical-session.target" "pipewire.service" ];
       };
       Service = {
@@ -81,6 +82,7 @@ in
       Unit = {
         Description = "Enyxma Record Quickshell Studio Overlay";
         PartOf = [ "graphical-session.target" ];
+        Requisite = [ "graphical-session.target" ];
         After = [ "graphical-session.target" "wayland-wm.service" "enyxma-recordd.service" ];
         StartLimitIntervalSec = 60;
         StartLimitBurst = 5;

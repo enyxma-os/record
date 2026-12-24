@@ -64,6 +64,7 @@ in
     systemd.user.services.enyxma-recordd = lib.mkIf cfg.systemd.enable {
       description = "Enyxma Record GPU Screen Recorder Daemon";
       partOf = [ "graphical-session.target" ];
+      requisite = [ "graphical-session.target" ];
       after = [ "graphical-session.target" "pipewire.service" ];
       wantedBy = [ "graphical-session.target" ];
       serviceConfig = {
@@ -76,6 +77,7 @@ in
     systemd.user.services.enyxma-record-studio = lib.mkIf cfg.studio.enable {
       description = "Enyxma Record Quickshell Studio Overlay";
       partOf = [ "graphical-session.target" ];
+      requisite = [ "graphical-session.target" ];
       after = [ "graphical-session.target" "wayland-wm.service" "enyxma-recordd.service" ];
       wantedBy = [ "graphical-session.target" ];
       unitConfig = {
