@@ -19,7 +19,7 @@
       packages = forAllSystems (system:
         let
           pkgs = import nixpkgs { inherit system; };
-          qsPkg = quickshell.packages.${system}.default;
+          qsPkg = if pkgs ? quickshell then pkgs.quickshell else quickshell.packages.${system}.default;
           runtimePath = pkgs.lib.makeBinPath [
             pkgs.coreutils
             pkgs.gpu-screen-recorder
@@ -81,7 +81,7 @@
       devShells = forAllSystems (system:
         let
           pkgs = import nixpkgs { inherit system; };
-          qsPkg = quickshell.packages.${system}.default;
+          qsPkg = if pkgs ? quickshell then pkgs.quickshell else quickshell.packages.${system}.default;
         in
         {
           default = pkgs.mkShell {
