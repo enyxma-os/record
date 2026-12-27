@@ -63,6 +63,8 @@ impl Default for EngineInner {
 #[derive(Clone)]
 pub struct RecordEngine {
     inner: Arc<Mutex<EngineInner>>,
+    start_lock: Arc<Mutex<()>>,
+    replay_lock: Arc<Mutex<()>>,
     tx: broadcast::Sender<DaemonState>,
 }
 
@@ -77,6 +79,8 @@ impl RecordEngine {
         let (tx, _) = broadcast::channel(64);
         Self {
             inner: Arc::new(Mutex::new(EngineInner::default())),
+            start_lock: Arc::new(Mutex::new(())),
+            replay_lock: Arc::new(Mutex::new(())),
             tx,
         }
     }
@@ -101,6 +105,7 @@ impl RecordEngine {
     }
 
     pub async fn start(&self, mut opts: StartOptions) -> Response {
+        let _start_guard = self.start_lock.lock().await;
         {
             let guard = self.inner.lock().await;
             if guard.status != RecordingStatus::Idle {
@@ -514,6 +519,7 @@ impl RecordEngine {
     }
 
     pub async fn replay_start(&self, mut opts: ReplayOptions) -> Response {
+        let _replay_guard = self.replay_lock.lock().await;
         {
             let guard = self.inner.lock().await;
             if guard.replay.is_some() {
@@ -682,7 +688,13 @@ impl RecordEngine {
                 message: "Recording not found in history".into(),
             };
         }
-        let _ = fs::remove_file(target_path);
+        let cfg = load_user_config();
+        let rec_dir = recordings_dir(&cfg);
+        if let (Ok(base), Ok(cand)) = (fs::canonicalize(&rec_dir), fs::canonicalize(target_path)) {
+            if cand.starts_with(&base) && cand.is_file() {
+                let _ = fs::remove_file(&cand);
+            }
+        }
         save_history(&items);
 
         let state = {

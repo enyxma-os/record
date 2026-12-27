@@ -2,7 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::io::AsRawFd;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::signal::unix::{signal, SignalKind};
 
@@ -92,13 +92,22 @@ async fn main() {
     let _ = std::fs::remove_file(&sock);
 }
 
+const MAX_IPC_LINE_BYTES: u64 = 64 * 1024;
+
 async fn handle_client(stream: UnixStream, engine: RecordEngine) {
     let (read_half, mut write_half) = stream.into_split();
     let mut reader = BufReader::new(read_half);
     let mut line = String::new();
 
-    while let Ok(n) = reader.read_line(&mut line).await {
+    while let Ok(n) = (&mut reader).take(MAX_IPC_LINE_BYTES + 1).read_line(&mut line).await {
         if n == 0 {
+            break;
+        }
+        if (n as u64) > MAX_IPC_LINE_BYTES && !line.ends_with('\n') {
+            let err = Response::Error {
+                message: "IPC request exceeds maximum line size".into(),
+            };
+            let _ = send_line(&mut write_half, &err).await;
             break;
         }
         let trimmed = line.trim();
